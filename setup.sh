@@ -190,7 +190,6 @@ PACKAGES=(
   "xh:xh:xh:xh"
   "neovim:neovim:neovim:neovim"
   "tmux:tmux:tmux:tmux"
-  "zellij:zellij:zellij:zellij"
   "lazygit:lazygit:lazygit:lazygit"
   "lazydocker:lazydocker:lazydocker:lazydocker"
   "git-delta:git-delta:git-delta:git-delta"
@@ -254,9 +253,9 @@ if [ "$OS" = "Darwin" ]; then
 
   # Install cask packages
   log "Installing cask packages..."
-  CASKS=(wezterm ghostty orbstack)
+  CASKS=(ghostty orbstack nikitabobko/tap/aerospace)
   for cask in "${CASKS[@]}"; do
-    if ! brew list --cask "$cask" >/dev/null 2>&1; then
+    if ! brew list --cask "${cask##*/}" >/dev/null 2>&1; then
       log "Installing $cask..."
       brew install --cask "$cask"
       success "$cask installed successfully!"
@@ -357,6 +356,9 @@ create_symlink "$DOTFILES_DIR/alacritty" "$CONFIG_HOME/alacritty"
 log "Setting up Ghostty..."
 create_symlink "$DOTFILES_DIR/ghostty/config" "$CONFIG_HOME/ghostty/config"
 
+log "Setting up Rex..."
+"$DOTFILES_DIR/rex/install.sh"
+
 log "Setting up Neovim..."
 create_symlink "$DOTFILES_DIR/nvim" "$CONFIG_HOME/nvim"
 
@@ -372,12 +374,6 @@ create_symlink "$DOTFILES_DIR/starship/starship.toml" "$CONFIG_HOME/starship.tom
 log "Setting up Tmuxinator..."
 create_symlink "$DOTFILES_DIR/tmuxinator" "$CONFIG_HOME/tmuxinator"
 
-log "Setting up Zellij..."
-create_symlink "$DOTFILES_DIR/zellij/config.kdl" "$CONFIG_HOME/zellij/config.kdl"
-
-log "Setting up WezTerm..."
-create_symlink "$DOTFILES_DIR/wezterm/wezterm.lua" "$HOME/.wezterm.lua"
-
 log "Setting up Eza..."
 create_symlink "$DOTFILES_DIR/eza" "$CONFIG_HOME/eza"
 
@@ -391,7 +387,7 @@ if [ "$OS" = "Darwin" ]; then
   # Raycast
   create_symlink "$DOTFILES_DIR/raycast" "$CONFIG_HOME/raycast"
 
-  # Aerospace
+  # AeroSpace
   create_symlink "$DOTFILES_DIR/aerospace/aerospace.toml" "$CONFIG_HOME/aerospace/aerospace.toml"
 
 elif [ "$OS" = "Linux" ]; then

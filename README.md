@@ -6,10 +6,10 @@ My personal dotfiles for setting up a development environment on macOS and Linux
 
 ## Features
 
-- **Terminal**: Ghostty as the primary terminal, with Fish shell for user-friendliness
+- **Terminal** — Rex with Fish on macOS, with Ghostty as the fallback
 - **Editor**: Neovim setup with LSP support and modern plugins
 - **Multiplexer**: Tmux configuration with Tmuxinator profiles
-- **Window Management**: Aerospace for macOS, i3 for Linux
+- **Window Management** — AeroSpace for macOS, i3 for Linux
 - **Productivity**: Raycast scripts and custom utilities
 
 ## Prerequisites
@@ -52,11 +52,19 @@ The setup script will:
 - Z for directory jumping
 - Custom functions and aliases
 
-### Terminal (Ghostty)
-- Primary terminal emulator
-- GPU-accelerated with native macOS feel
-- Custom color schemes and font rendering
-- Alacritty, WezTerm, and iTerm2 configs are kept as alternates
+### Terminal (Rex and Ghostty)
+
+AeroSpace opens Rex with Alt+Enter when the app is installed. Otherwise it opens Ghostty.
+Install [Rex](https://www.superlogical.com/rex) separately. To set up just Rex from this checkout, run `./rex/install.sh`.
+
+- [Server keybindings](rex/init.lua) use Ctrl+A as the prefix. Press Ctrl+A then Ctrl+R for repeat mode. Escape or Enter ends it.
+- [Mac shortcuts](rex/macos/shortcuts.json) bind Command + backtick to Quick Terminal.
+- The Rex installer links these two files individually and preserves differing local copies. The Lua path follows `REX_CONFIG`, then `$XDG_CONFIG_HOME/rex/init.lua`, then `~/.config/rex/init.lua`.
+- After editing Lua, run `rex config check && rex config reload`. See the [Rex configuration guide](https://www.superlogical.com/rex/docs/customize/config).
+
+On a new Mac, quit Rex and run [`./rex/macos/preferences.sh`](rex/macos/preferences.sh) to restore the selected appearance, pane, sidebar and agent naming settings. This optional step uses Rex 1.0.1 preference keys. Open Rex and use **Import Theme File** to select [perterm](rex/themes/perterm). Sessions, connections and machine IDs stay local.
+
+For agent integration, run `rex skill setup --session-naming=false` after installing your agents. Check the generated skills and hooks with `rex skill status`.
 
 ### Editor (Neovim)
 - Modern Neovim configuration in Lua
@@ -66,7 +74,7 @@ The setup script will:
 - Custom keybindings and settings
 
 ### Window Management
-- **macOS**: Aerospace for tiling window management
+- **macOS** — Setup installs [AeroSpace](https://nikitabobko.github.io/AeroSpace/guide) and links [aerospace.toml](aerospace/aerospace.toml). Allow AeroSpace in System Settings → Privacy & Security → Accessibility when prompted. Alt+1 through Alt+8 select workspaces. In Rex, use Ctrl+A then 1–9 to select a tab.
 - **Linux**: i3 window manager configuration
 
 ### Terminal Multiplexer (Tmux)
@@ -85,9 +93,9 @@ The setup script will:
 ```
 dotfiles
 ├── setup.sh                # Main setup script
-├── ghostty/               # Ghostty (primary terminal) configuration
+├── rex/                   # Rex bindings, Mac preferences and perterm theme
+├── ghostty/               # Ghostty fallback configuration
 ├── alacritty/             # Alacritty (alternate terminal)
-├── wezterm/               # WezTerm (alternate terminal)
 ├── iterm2/                # iTerm2 color schemes
 ├── nvim/                  # Neovim configuration
 │   ├── init.lua
@@ -97,7 +105,7 @@ dotfiles
 ├── eza/                   # eza (modern ls) theme
 ├── tmux/                  # Tmux configuration
 ├── tmuxinator/            # Tmuxinator project profiles
-├── aerospace/             # Aerospace (macOS) configuration
+├── aerospace/             # AeroSpace (macOS) configuration
 ├── i3/                    # i3 (Linux) configuration
 ├── raycast/               # Raycast scripts and commands
 ├── claude/                # Claude Code configuration and agents

@@ -1,9 +1,9 @@
 # AeroSpace configuration matching i3 bindings
+config-version = 2
 start-at-login = true
+persistent-workspaces = ['1', '2', '3', '4', '5', '6', '7', '8']
 enable-normalization-flatten-containers = false
 enable-normalization-opposite-orientation-for-nested-containers = false
-
-after-startup-command = ['exec-and-forget sketchybar']
 
 # Mouse follows focus when focused monitor changes
 on-focused-monitor-changed = ['move-mouse monitor-lazy-center']

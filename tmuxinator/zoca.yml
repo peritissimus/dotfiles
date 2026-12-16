@@ -1,4 +1,4 @@
-# /Users/peritissimus/.tmuxinator/zoca.yml
+# $HOME/.tmuxinator/zoca.yml
 
 name: zoca
 root: ~/

@@ -1,4 +1,4 @@
-# /Users/peritissimus/.tmuxinator/timely.yml
+# $HOME/.tmuxinator/timely.yml
 
 name: timely
 root: ~/

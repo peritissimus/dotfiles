@@ -1,4 +1,4 @@
-# /Users/peritissimus/.config/tmuxinator/mononest.yml
+# $HOME/.config/tmuxinator/mononest.yml
 # Nx Monorepo workspace - pnpm based
 
 name: mononest

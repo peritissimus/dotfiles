@@ -1,4 +1,4 @@
-# /Users/peritissimus/.config/tmuxinator/zoca-react-native.yml
+# $HOME/.config/tmuxinator/zoca-react-native.yml
 
 name: zoca-react-native
 root: ~/projects/zoca-react-native

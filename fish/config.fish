@@ -5,11 +5,8 @@ fish_vi_key_bindings
 
 # Group environment variables together
 set -gx EDITOR nvim
-# Exported vars are inherited by child shells — only compute them once.
-# (Spawning the JVM for JAVA_HOME costs ~90ms per shell otherwise.)
-if not set -q JAVA_HOME
-    set -gx JAVA_HOME (bash -c "/opt/homebrew/opt/openjdk@17/bin/java -XshowSettings:properties -version 2>&1 | grep 'java.home' | awk '{print \$3}'")
-end
+# Static path: the opt/ symlink follows brew upgrades, so no JVM is started to find it.
+set -gx JAVA_HOME /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
 set -gx PATH $HOME/.gem/bin $PATH
 
 # Each secret is guarded on its own name: one shared guard means a shell that
@@ -22,20 +19,35 @@ function __load_secret --argument-names var service
     set -gx $var (security find-generic-password -a "$USER" -s "$service" -w 2>/dev/null)
 end
 
-__load_secret OPENAI_API_KEY OPENAI_API_KEY
-__load_secret LINEAR_API_KEY LINEAR_API_KEY
-__load_secret GROQ_API_KEY GROQ_API_KEY
-__load_secret GEMINI_API_KEY GEMINI_API_KEY
-__load_secret CLOUDFLARE_API_TOKEN cloudflare-api-token
-__load_secret CLOUDFLARE_ACCOUNT_ID cloudflare-account-id
+function __load_secrets
+    __load_secret OPENAI_API_KEY OPENAI_API_KEY
+    __load_secret LINEAR_API_KEY LINEAR_API_KEY
+    __load_secret GROQ_API_KEY GROQ_API_KEY
+    __load_secret GEMINI_API_KEY GEMINI_API_KEY
+    __load_secret CLOUDFLARE_API_TOKEN cloudflare-api-token
+    __load_secret CLOUDFLARE_ACCOUNT_ID cloudflare-account-id
+end
 
-functions -e __load_secret
+# Six keychain reads cost ~75ms. An interactive shell does them just before
+# its first command runs, so the prompt does not wait for them.
+if status is-interactive
+    function __load_secrets_once --on-event fish_preexec
+        functions -e __load_secrets_once
+        __load_secrets
+    end
+else
+    __load_secrets
+end
 set -gx NX_TUI false
 
 # Development tools setup
-## Homebrew
-if not set -q HOMEBREW_PREFIX
-    eval "$(/opt/homebrew/bin/brew shellenv)"
+## Homebrew (static equivalent of `brew shellenv`)
+set -gx HOMEBREW_PREFIX /opt/homebrew
+set -gx HOMEBREW_CELLAR /opt/homebrew/Cellar
+set -gx HOMEBREW_REPOSITORY /opt/homebrew
+fish_add_path --global --move --path /opt/homebrew/bin /opt/homebrew/sbin
+if not contains -- /opt/homebrew/share/info $INFOPATH
+    set -gx INFOPATH /opt/homebrew/share/info $INFOPATH
 end
 # Ensure Homebrew bash (5.x) is used before system bash (3.2)
 fish_add_path --prepend /opt/homebrew/bin
@@ -52,10 +64,15 @@ function nvm
     bass source $NVM_DIR/nvm.sh --no-use ';' nvm $argv
 end
 
-# Only auto-select Node in interactive shells
-if status is-interactive
-    if test -s "$NVM_DIR/nvm.sh"
-        bass source $NVM_DIR/nvm.sh --no-use ';' nvm use default >/dev/null 2>&1
+# Only auto-select Node in interactive shells. Same result as
+# `nvm use default`, without starting python3, bash and nvm.sh (~250ms).
+if status is-interactive; and test -r $NVM_DIR/alias/default
+    read -l __nvm_default <$NVM_DIR/alias/default
+    set -l __nvm_dirs $NVM_DIR/versions/node/v$__nvm_default*
+    if set -q __nvm_dirs[1]
+        set -gx NVM_BIN $__nvm_dirs[-1]/bin
+        set -gx NVM_INC $__nvm_dirs[-1]/include/node
+        contains -- $NVM_BIN $PATH; or set -gx PATH $NVM_BIN $PATH
     end
 end
 
@@ -65,7 +82,7 @@ fish_add_path $GOPATH/bin
 
 ## Flutter and Android
 set -gx ANDROID_HOME $HOME/Library/Android/sdk
-fish_add_path /Users/peritissimus/development/flutter/bin \
+fish_add_path $HOME/development/flutter/bin \
     $ANDROID_HOME/tools \
     $ANDROID_HOME/tools/bin \
     $ANDROID_HOME/platform-tools \
@@ -75,24 +92,62 @@ fish_add_path /opt/homebrew/opt/coreutils/libexec/gnubin
 
 ## Other paths
 fish_add_path /usr/local/bin $HOME/.pub-cache/bin
+
+## Terminal CLI: Rex when installed, else Ghostty
+set -l rex_cli_dir "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS"
+if test -x "$rex_cli_dir/rex"
+    fish_add_path --global --append "$rex_cli_dir"
+else if test -d /Applications/Ghostty.app/Contents/MacOS
+    fish_add_path --global --append /Applications/Ghostty.app/Contents/MacOS
+end
 set -gx CPPFLAGS "-I/opt/homebrew/opt/openjdk@17/include"
 set -x PATH $HOME/.cargo/bin $PATH
 
 # Interactive-only inits: skip for `fish -c` (scripts, tmux popups, etc.)
 if status is-interactive
-    # Initialize zoxide
-    zoxide init fish | source
+    # Init scripts are cached per binary: the first line of each cache file holds
+    # the resolved binary path, so a brew upgrade (new Cellar path) regenerates it.
+    # Delete ~/.cache/fish-init to force a rebuild.
+    set -g __fish_init_cache $HOME/.cache/fish-init
+    function __cached_init --argument-names name bin
+        set -l key "# "(path resolve $bin)
+        set -l file $__fish_init_cache/$name.fish
+        set -l first
+        test -r $file; and read first <$file
+        if test "$first" != "$key"
+            mkdir -p $__fish_init_cache
+            begin
+                echo $key
+                switch $name
+                    case starship
+                        $bin init fish --print-full-init
+                    case zoxide
+                        $bin init fish
+                    case atuin
+                        # The session id is set below without starting atuin.
+                        $bin init fish | string match -v 'set -gx ATUIN_SESSION (atuin uuid)'
+                    case mise
+                        # Drop the PATH snapshot and the initial hook-env call:
+                        # the fish_prompt hook applies the env before the first prompt.
+                        $bin activate fish | string match -rv '^(set -gx PATH .*|__mise_env_eval)$'
+                end
+            end >$file
+        end
+        source $file
+    end
 
-    # Initialize starship
-    starship init fish | source
+    __cached_init zoxide /opt/homebrew/bin/zoxide
+    __cached_init starship /opt/homebrew/bin/starship
 
-    # Initialize atuin
-    atuin init fish | source
+    set -gx ATUIN_SESSION (printf '%04x%04x-%04x-4%03x-%04x-%04x%04x%04x' \
+        (random 0 65535) (random 0 65535) (random 0 65535) (random 0 4095) \
+        (random 32768 49151) (random 0 65535) (random 0 65535) (random 0 65535))
+    __cached_init atuin /opt/homebrew/bin/atuin
 
     # mise: auto-activation is disabled globally (set -U MISE_FISH_AUTO_ACTIVATE 0,
-    # its vendor conf.d costs ~90ms and runs before this file) — activate
-    # explicitly for interactive shells only.
-    /opt/homebrew/opt/mise/bin/mise activate fish | source
+    # its vendor conf.d runs before this file) — activate for interactive shells only.
+    __cached_init mise /opt/homebrew/opt/mise/bin/mise
+    functions -e __cached_init
 end
 
 # bat configuration
@@ -173,7 +228,7 @@ end
 set -gx PATH $PATH /opt/homebrew/Cellar/tmuxinator/3.3.3/libexec
 
 # Garmin Connect IQ SDK
-set -x PATH $PATH "/Users/peritissimus/Library/Application Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-8.2.0-2025-05-27-67ddf1dcb/bin"
+set -x PATH $PATH "$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-8.2.0-2025-05-27-67ddf1dcb/bin"
 
 # bun
 set --export BUN_INSTALL "$HOME/.bun"
@@ -183,12 +238,12 @@ set --export PATH $BUN_INSTALL/bin $PATH
 
 
 # Added by LM Studio CLI (lms)
-set -gx PATH $PATH /Users/peritissimus/.lmstudio/bin
+set -gx PATH $PATH $HOME/.lmstudio/bin
 # End of LM Studio CLI section
 
 
 # Added by Antigravity
-fish_add_path /Users/peritissimus/.antigravity/antigravity/bin
+fish_add_path $HOME/.antigravity/antigravity/bin
 
 set -gx PATH "/opt/homebrew/opt/postgresql@16/bin" $PATH
 
@@ -200,7 +255,7 @@ function envsource
 end
 
 # opencode
-fish_add_path /Users/peritissimus/.opencode/bin
+fish_add_path $HOME/.opencode/bin
 
 
 
@@ -220,4 +275,4 @@ source ~/.orbstack/shell/init2.fish 2>/dev/null || :
 
 
 # Added by Antigravity CLI installer
-set -gx PATH "/Users/peritissimus/.local/bin" $PATH
+set -gx PATH "$HOME/.local/bin" $PATH

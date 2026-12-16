@@ -7,7 +7,7 @@ import UI/Color
 
 # Configuration
 USERNAME="zocakushal"
-PROJECTS_DIR="/Users/peritissimus/projects"
+PROJECTS_DIR="$HOME/projects"
 
 # Calculate yesterday's date in YYYY-MM-DD format
 YESTERDAY=$(date -v-1d +%Y-%m-%d)

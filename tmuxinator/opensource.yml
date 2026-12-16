@@ -1,4 +1,4 @@
-# /Users/peritissimus/.config/tmuxinator/opensource.yml
+# $HOME/.config/tmuxinator/opensource.yml
 
 name: opensource
 root: ~/projects/opensource/

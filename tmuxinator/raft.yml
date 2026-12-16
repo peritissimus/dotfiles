@@ -1,4 +1,4 @@
-# /Users/peritissimus/.config/tmuxinator/raft.yml
+# $HOME/.config/tmuxinator/raft.yml
 
 name: raft
 root: ~/projects/raft/

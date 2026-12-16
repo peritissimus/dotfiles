@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/peritissimus/dotfiles/tmux/tmux-herd/scripts/hook-update.sh done"
+            "command": "$HOME/dotfiles/tmux/tmux-herd/scripts/hook-update.sh done"
           }
         ]
       }
@@ -58,7 +58,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/peritissimus/dotfiles/tmux/tmux-herd/scripts/hook-update.sh idle"
+            "command": "$HOME/dotfiles/tmux/tmux-herd/scripts/hook-update.sh idle"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
           }
         ]
       }
@@ -68,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/peritissimus/dotfiles/tmux/tmux-herd/scripts/hook-update.sh working"
+            "command": "$HOME/dotfiles/tmux/tmux-herd/scripts/hook-update.sh working"
           }
         ]
       }
@@ -78,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/peritissimus/dotfiles/tmux/tmux-herd/scripts/hook-update.sh working"
+            "command": "$HOME/dotfiles/tmux/tmux-herd/scripts/hook-update.sh working"
           }
         ]
       }
@@ -88,7 +97,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/peritissimus/dotfiles/tmux/tmux-herd/scripts/hook-update.sh blocked"
+            "command": "$HOME/dotfiles/tmux/tmux-herd/scripts/hook-update.sh blocked"
           }
         ]
       }
@@ -98,7 +107,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/peritissimus/dotfiles/tmux/tmux-herd/scripts/hook-update.sh clear"
+            "command": "$HOME/dotfiles/tmux/tmux-herd/scripts/hook-update.sh clear"
           }
         ]
       }
@@ -140,10 +149,10 @@
       "effortLevel": "high"
     },
     "claude-fable-5-1": {
-      "autoCompactWindow": 400000
+      "autoCompactWindow": "auto"
     },
     "claude-opus-4-8": {
-      "autoCompactWindow": 400000
+      "autoCompactWindow": "auto"
     }
   },
   "tui": "fullscreen",

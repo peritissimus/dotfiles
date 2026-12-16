@@ -68,7 +68,12 @@ end
 # `nvm use default`, without starting python3, bash and nvm.sh (~250ms).
 if status is-interactive; and test -r $NVM_DIR/alias/default
     read -l __nvm_default <$NVM_DIR/alias/default
-    set -l __nvm_dirs $NVM_DIR/versions/node/v$__nvm_default*
+    # Follow alias chains such as lts/* -> lts/krypton -> v24.14.1.
+    for __i in 1 2 3 4 5
+        test -f "$NVM_DIR/alias/$__nvm_default"; or break
+        read __nvm_default <"$NVM_DIR/alias/$__nvm_default"
+    end
+    set -l __nvm_dirs $NVM_DIR/versions/node/v(string replace -r '^v' '' -- $__nvm_default)*
     if set -q __nvm_dirs[1]
         set -gx NVM_BIN $__nvm_dirs[-1]/bin
         set -gx NVM_INC $__nvm_dirs[-1]/include/node

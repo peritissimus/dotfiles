@@ -1,0 +1,20 @@
+#!/bin/zsh -f
+# Keep sys on the existing scripts PATH. Rebuild only when the source or flags change.
+set -eu
+dir=${0:A:h}
+src=$dir/sys.c
+bin=$dir/.build/sys
+
+if [[ ! -x $bin || $src -nt $bin || $0 -nt $bin ]]; then
+    if [[ $OSTYPE != darwin* ]]; then
+        echo 'sys requires macOS' >&2
+        exit 1
+    fi
+    mkdir -p "$dir/.build"
+    tmp=$(mktemp "$bin.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    /usr/bin/clang -std=gnu17 -O2 -Wall -Wextra "$src" -o "$tmp" \
+        -framework CoreFoundation -framework IOKit -framework SystemConfiguration
+    mv -f "$tmp" "$bin"
+fi
+exec "$bin" "$@"

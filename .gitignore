@@ -11,6 +11,7 @@ nvim/lazy-lock.json
 .DS_Store
 node_modules
 *.log
+/scripts/.build/
 
 # Raycast config: ignore runtime state (extensions, caches, endpoint token), allow only script commands
 raycast/*

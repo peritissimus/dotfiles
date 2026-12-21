@@ -16,7 +16,7 @@ local function contents(buf) return table.concat(api.nvim_buf_get_lines(buf or 0
 local function server() return vim.lsp.get_clients({ bufnr = 0, name = "tsrs" })[1] end
 local function diagnostic(code)
   for _, item in ipairs(vim.diagnostic.get(0)) do
-    if item.code == code then return true end
+    if item.code == code then return item.user_data.lsp end
   end
 end
 
@@ -34,7 +34,10 @@ local function check_rename()
   wait("rename", function() return api.nvim_buf_get_name(0) == target end)
   assert(vim.bo.modified and contents():find("unsaved"))
   assert(not table.concat(vim.fn.readfile(target)):find("unsaved"))
-  assert(contents(vim.fn.bufnr(root .. "/consumer.ts")):find("./renamed", 1, true))
+  for _, file in ipairs({ "/main.ts", "/consumer.ts" }) do
+    assert(contents(vim.fn.bufnr(root .. file)):find("./renamed", 1, true))
+    assert(vim.fn.readfile(root .. file)[1]:find("./lib", 1, true))
+  end
   vim.ui.input, vim.notify = input, notify
 end
 
@@ -82,6 +85,16 @@ local function check()
   assert(client.offset_encoding == "utf-16")
   assert(#vim.lsp.get_clients({ bufnr = buf }) == 1)
   wait("initial diagnostics", function() return diagnostic(2304) and diagnostic(1308) end)
+  -- Merge local fixes into versioned edits without discarding the server's edits.
+  local doc = { uri = vim.uri_from_bufnr(buf), version = 1 }
+  local mark = { line = 0, character = 0 }
+  local edits = { { newText = "// test", range = { start = mark, ["end"] = mark } } }
+  local action = { edit = { documentChanges = { { textDocument = doc, edits = edits } } } }
+  local ctx = { buf = buf, client = client, doc = doc, name = "FixAll" }
+  local result = require("tsrs.fixes").extend(ctx, action, { diagnostic(1308) })
+  local change = result.edit.documentChanges[1]
+  assert(change.textDocument.version == 1 and change.edits[1].newText == "// test")
+  assert(#change.edits == 2 and change.edits[2].newText == "async ")
   vim.cmd("TsrsInfo")
   vim.cmd("TSToolsAddMissingImports sync")
   assert(contents():match("import [^\n]+answer") and not contents():match("async function"))

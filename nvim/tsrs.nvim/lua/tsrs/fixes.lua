@@ -78,18 +78,25 @@ local function intersects(edits, range)
   end
 end
 
+local function file_edits(edit, uri)
+  if edit.changes then return edit.changes[uri] or {} end
+  for _, document in ipairs(edit.documentChanges or {}) do
+    if document.textDocument and document.textDocument.uri == uri then return document.edits end
+  end
+end
+
 function M.extend(ctx, action, diagnostics)
   local codes = ctx.name == "FixAll" and { 1308, 7027 } or { 6133, 6196 }
   local edit = action and action.edit or { changes = {} }
-  if not edit.changes then return action end
-  local edits = edit.changes[ctx.doc.uri] or {}
+  local edits = file_edits(edit, ctx.doc.uri)
+  if not edits then return action end
   for _, item in ipairs(diagnostics) do
     if vim.tbl_contains(codes, item.code) then
       local ok, extra = pcall(change, ctx, item)
       if ok and extra and not intersects(edits, extra.range) then edits[#edits + 1] = extra end
     end
   end
-  if #edits > 0 then edit.changes[ctx.doc.uri] = edits end
+  if edit.changes and #edits > 0 then edit.changes[ctx.doc.uri] = edits end
   return { edit = edit }
 end
 

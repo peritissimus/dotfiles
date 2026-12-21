@@ -16,7 +16,12 @@ end
 -- A same-directory rename preview identifies an import of this module.
 -- Only ask for references at that import. Never apply the preview edits.
 local function import_position(edit, uri)
-  for file, edits in pairs(edit and edit.changes or {}) do
+  -- Neovim can negotiate either WorkspaceEdit representation with tsrs.
+  local changes = edit.changes or {}
+  for _, change in ipairs(edit.documentChanges or {}) do
+    if change.textDocument then changes[change.textDocument.uri] = change.edits end
+  end
+  for file, edits in pairs(changes) do
     if file ~= uri and file:match("%.[cm]?[jt]sx?$") and edits[1] then
       return { textDocument = { uri = file }, position = edits[1].range.start, context = { includeDeclaration = false } }
     end
@@ -31,6 +36,19 @@ local function references(ctx)
     if not params then return ctx.done(nil, {}) end
     ctx.request("textDocument/references", params, function(result) ctx.done(nil, result) end)
   end)
+end
+
+-- Only the requested rename touches disk. Keep text document versions intact.
+local function retarget(edit, from, to)
+  if not edit then return true end
+  for _, change in ipairs(edit.documentChanges or {}) do
+    if not change.textDocument then return false end
+    if change.textDocument.uri == from then change.textDocument.uri = to end
+  end
+  if edit.changes and edit.changes[from] then
+    edit.changes[to], edit.changes[from] = edit.changes[from], nil
+  end
+  return true
 end
 
 -- Keep the source buffer and its unsaved edits. Never replace another file
@@ -53,13 +71,13 @@ local function rename_file(client, buf)
       if vim.uv.fs_lstat(target) or vim.fn.bufexists(target) == 1 then
         return vim.notify("Destination already exists", vim.log.levels.ERROR)
       end
+      if not retarget(edit, from, to) then
+        return vim.notify("Rename includes additional file operations", vim.log.levels.ERROR)
+      end
       local ok, reason = vim.uv.fs_rename(source, target)
       if not ok then return vim.notify(reason, vim.log.levels.ERROR) end
       vim.api.nvim_buf_set_name(buf, target)
-      if edit and edit.changes then
-        edit.changes[to], edit.changes[from] = edit.changes[from] or edit.changes[to], nil
-        vim.lsp.util.apply_workspace_edit(edit, client.offset_encoding)
-      end
+      if edit then vim.lsp.util.apply_workspace_edit(edit, client.offset_encoding) end
     end, buf)
     if not requested then vim.notify("TypeScript server unavailable", vim.log.levels.ERROR) end
   end)

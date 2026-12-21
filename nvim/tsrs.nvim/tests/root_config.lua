@@ -103,11 +103,6 @@ local function check()
   assert(opens == 2 and not vim.uv.fs_stat(config))
 end
 
-local ok, err = xpcall(check, debug.traceback)
-for _, server in ipairs(vim.lsp.get_clients()) do
-  server:stop()
-  vim.wait(1200, function() return server:is_stopped() end)
-end
-vim.fn.delete(tmp, "rf")
-assert(ok, err)
+-- Nvim deletes its tempdir on exit, after pending LSP file watches finish.
+check()
 print("tsrs.nvim root config test passed")

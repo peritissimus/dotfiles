@@ -126,11 +126,6 @@ local function check()
   assert(not api.nvim_buf_get_commands(buf, {}).TsrsInfo)
 end
 
-local ok, failure = xpcall(check, debug.traceback)
-for _, client in ipairs(vim.lsp.get_clients({ name = "tsrs" })) do
-  client:stop()
-  vim.wait(1200, function() return client:is_stopped() end)
-end
-vim.fn.delete(tmp, "rf")
-assert(ok, failure)
+-- Nvim deletes its tempdir on exit, after pending LSP file watches finish.
+check()
 print("tsrs.nvim smoke test passed")

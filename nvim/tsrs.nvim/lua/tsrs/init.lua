@@ -30,15 +30,18 @@ function M.executable(root)
 end
 
 local function attach(client, buf, keys)
+  local root_config = require("tsrs.root_config")
+  local project = root_config.attach(client, buf)
   local commands = {}
   local function command(name, callback, opts)
     vim.api.nvim_buf_create_user_command(buf, name, callback, opts or {})
     commands[#commands + 1] = name
   end
-  command(
-    "TsrsInfo",
-    function() vim.notify(client.config.tsrs_binary .. "\n" .. client.root_dir, vim.log.levels.INFO, { title = "tsrs" }) end
-  )
+  command("TsrsInfo", function()
+    local info = { client.config.tsrs_binary, client.root_dir }
+    if project and project.open then table.insert(info, "Using tsconfig.base.json in memory") end
+    vim.notify(table.concat(info, "\n"), vim.log.levels.INFO, { title = "tsrs" })
+  end)
   for name, binding in pairs(actions) do
     local function run(cmd)
       if cmd.args ~= "" and cmd.args ~= "sync" then return vim.notify("Expected sync", vim.log.levels.ERROR) end
@@ -55,6 +58,9 @@ local function attach(client, buf, keys)
     buffer = buf,
     callback = function(event)
       if event.data.client_id ~= client.id then return end
+      -- Neovim 0.11 leaves pull diagnostics behind when ESLint stays attached.
+      vim.diagnostic.reset(vim.lsp.diagnostic.get_namespace(client.id, true), buf)
+      if project then root_config.detach(client, buf) end
       for _, cmd in ipairs(commands) do
         pcall(vim.api.nvim_buf_del_user_command, buf, cmd)
       end

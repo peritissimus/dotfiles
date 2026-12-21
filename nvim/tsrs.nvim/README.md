@@ -8,6 +8,12 @@ This dotfiles checkout already loads the plugin. For another config, put this di
 
 The plugin starts `tsrs --lsp -stdio` once per workspace. It prefers `node_modules/.bin/tsrs` at the workspace root, then searches `PATH`. The nearest lockfile, Nx root or Git root takes priority over nested package configs. `:TsrsInfo` shows the running binary and root. Install tsrs locally or globally if neither is available.
 
+### Root TypeScript files
+
+If a workspace has only `tsconfig.base.json` at the root, opening a top-level TypeScript file gives tsrs an in-memory `tsconfig.json` that extends it. This makes the workspace's types and path aliases available to files such as `drizzle.config.ts`. `:TsrsInfo` shows when the fallback is active.
+
+The fallback includes only root `.ts`, `.tsx`, `.mts` and `.cts` files. Nested projects keep their own settings. A root `tsconfig.json` or `jsconfig.json` takes precedence. The plugin closes its virtual config when the last root TypeScript buffer detaches. It writes nothing to the workspace.
+
 ## Commands
 
 | Normal mode | Command |
@@ -31,3 +37,5 @@ All nine actions have matching `:TSTools…` aliases. Commands are buffer-local.
 ## Verification
 
 With `tsrs` on `PATH` and the TypeScript parser installed, run `nvim -u NONE -i NONE -n -l tests/smoke.lua` from this directory. It creates a temporary project and checks imports, fixes, navigation, rename, stale requests and cleanup.
+
+Run `nvim -u NONE -i NONE -n -l tests/root_config.lua` to verify type resolution, nested projects, real config precedence and cleanup with the installed tsrs server.

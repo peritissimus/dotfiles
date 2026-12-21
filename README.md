@@ -24,7 +24,7 @@ These are local measurements on an Apple M4 running Neovim 0.11.3. I used fresh 
 
 ## Open the workspace
 
-With Rex, Fish, Neovim, Python 3, jq, eza and a Nerd Font installed, run this from the checkout.
+With Rex, Fish, Neovim, Python 3, jq, [lez](https://github.com/fxrdhan/lez) or eza, and a Nerd Font installed, run this from the checkout.
 
 ```sh
 ./rex/workspace
@@ -32,7 +32,17 @@ With Rex, Fish, Neovim, Python 3, jq, eza and a Nerd Font installed, run this fr
 
 Select **Dotfiles → Workspace** in Rex. Neovim opens the plugin source on the left. The right pane runs a private Fish shell with a short prompt and a [sunset](rex/sky.py) drawn with terminal characters. The scene fits the pane when it opens. Run `scene` to redraw it later. The [launcher](rex/workspace) leaves existing sessions alone. If you’ve closed a pane or started other work there, `./rex/workspace Preview` creates a fresh layout in a separate session.
 
-My regular shell uses [Starship](starship/starship.toml). [Fish](fish/config.fish) maps `ls`, `ll`, `la` and `tree` to [eza](eza/theme.yml), `find` to fd and `cat` to bat. I use `command cat` when I just want the bytes.
+## In Fish
+
+My regular shell uses [Starship](starship/starship.toml). The file listings, previews, workspace prompt and sunset use the [terminal palette](docs/colorscheme-guide.md).
+
+| Command | What I use it for |
+| --- | --- |
+| `ls` · `ll` · `la` · `tree` | [lez](https://github.com/fxrdhan/lez) lists files with the same flags I used in eza. [Fish](fish/config.fish) falls back to eza if lez is missing. |
+| `dog file.ts` | Quick syntax preview with [Dog](https://sh.dog/). Press `q` to close the pager. |
+| `cat file.ts` · `cat -r 10:30 file.ts` | bat shows Git changes and line ranges. `command cat` prints the original bytes. |
+| `sjq '.tables \| length' schema.json` | [sjq](https://simdjson.github.io/sjq/) checks the whole JSON document with `--no-od` in interactive Fish. Scripts still use jq. |
+| `find name` · `rg text` | fd finds files and ripgrep searches their contents. Neovim uses both. |
 
 ## Keys I use every day
 
@@ -57,6 +67,8 @@ Uppercase letters in Neovim mean Shift. In Rex, press `Ctrl+A` then `Ctrl+R` to 
 git clone https://github.com/peritissimus/dotfiles.git ~/dotfiles
 cd ~/dotfiles
 ```
+
+**For just the three new tools**, run `./setup.sh --tools-only`. It verifies [pinned downloads](terminal-tools.lock) for macOS or Linux on arm64 and x86_64, then installs missing copies of lez, sjq and Dog in `~/.local/bin`. It leaves existing tools and config files alone. With this checkout already linked, run `exec fish` to reload the shortcuts.
 
 **For Rex alone**, install [Rex](https://www.superlogical.com/rex) and a Nerd Font separately. I use JetBrainsMono Nerd Font Mono.
 

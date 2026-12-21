@@ -9,6 +9,9 @@ BLUE='\033[0;34m'
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
+if [[ ! -t 1 || -n "${NO_COLOR-}" || "${TERM-}" == dumb ]]; then
+  GREEN='' BLUE='' RED='' YELLOW='' NC=''
+fi
 
 # Get the directory where the script is located
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +37,39 @@ warn() {
 command_exists() {
   command -v "$1" >/dev/null 2>&1
 }
+
+# Stage verified binaries together. An interrupted download leaves the user's
+# commands alone. Keep existing tools, including symlinks and other packages.
+install_terminal_tools() (
+  local bin="$HOME/.local/bin" stage os arch member digest release name
+  local checksum=(shasum -a 256)
+  if command_exists sha256sum; then
+    checksum=(sha256sum)
+  fi
+  mkdir -p "$bin"
+  stage=$(mktemp -d "$bin/.terminal-tools.XXXXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  while read -r os arch member digest release; do
+    [[ "$os" == "$OS" && ( "$arch" == "$ARCH" || "$arch" == any ) ]] || continue
+    name=${member##*/}
+    if [[ -e "$bin/$name" || -L "$bin/$name" ]] || command_exists "$name"; then
+      log "Keeping existing $name"
+      continue
+    fi
+    log "Downloading $name"
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 \
+      "https://github.com/$release" -o "$stage/archive"
+    printf '%s  %s\n' "$digest" "$stage/archive" | "${checksum[@]}" -c -
+    tar -xOzf "$stage/archive" "$member" > "$stage/$name"
+    test -s "$stage/$name"
+    chmod 755 "$stage/$name"
+  done < "$DOTFILES_DIR/terminal-tools.lock"
+  for name in lez sjq dog; do
+    [[ -f "$stage/$name" ]] || continue
+    ln "$stage/$name" "$bin/$name"
+    success "Installed $bin/$name"
+  done
+)
 
 # Function to install Homebrew if it's not already installed
 install_homebrew() {
@@ -69,7 +105,7 @@ install_package() {
     ;;
   "Linux")
     if command_exists apt-get; then
-      if ! dpkg -l | grep -q "^ii  $apt_package "; then
+      if [[ $(dpkg-query -W -f='${db:Status-Status}' "$apt_package" 2>/dev/null) != installed ]]; then
         log "Installing $apt_package..."
         sudo apt-get update -qq && sudo apt-get install -y "$apt_package"
         success "$apt_package installed successfully!"
@@ -161,6 +197,28 @@ case "$OS" in
   ;;
 esac
 
+ARCH=$(uname -m)
+if [[ "$ARCH" == aarch64 ]]; then ARCH=arm64; fi
+
+case "$#:${1-}" in
+0:) ;;
+1:--tools-only)
+  if [[ "$ARCH" != arm64 && "$ARCH" != x86_64 ]]; then
+    error "No pinned terminal binaries for $OS $ARCH"
+    exit 1
+  fi
+  install_terminal_tools
+  exit 0
+  ;;
+1:--help|1:-h)
+  echo "Usage: ./setup.sh [--tools-only]"
+  echo "  --tools-only  Install missing lez, sjq and dog in ~/.local/bin. Leave configs alone."
+  echo "  No options    Bootstrap the entire machine and replace existing config directories."
+  exit 0
+  ;;
+*) error "Usage: ./setup.sh [--tools-only]"; exit 2 ;;
+esac
+
 log "Setting up dotfiles..."
 
 # Package manager setup based on OS
@@ -195,7 +253,6 @@ PACKAGES=(
   "git-delta:git-delta:git-delta:git-delta"
   "atuin:atuin:atuin:atuin"
   "bat:bat:bat:bat"
-  "eza:eza:eza:eza"
   "fd:fd-find:fd-find:fd"
   "btop:btop:btop:btop"
   "broot:broot:broot:broot"
@@ -224,6 +281,12 @@ PACKAGES=(
   "git-quick-stats:git-quick-stats:git-quick-stats:git-quick-stats"
   "f1bonacc1/tap/process-compose:process-compose:process-compose:process-compose"
 )
+
+if [[ "$ARCH" == arm64 || "$ARCH" == x86_64 ]]; then
+  install_terminal_tools
+else
+  PACKAGES+=("eza:eza:eza:eza")
+fi
 
 for package_spec in "${PACKAGES[@]}"; do
   # Initialize variables to avoid unbound variable errors
@@ -374,7 +437,7 @@ create_symlink "$DOTFILES_DIR/starship/starship.toml" "$CONFIG_HOME/starship.tom
 log "Setting up Tmuxinator..."
 create_symlink "$DOTFILES_DIR/tmuxinator" "$CONFIG_HOME/tmuxinator"
 
-log "Setting up Eza..."
+log "Setting up the shared lez/eza palette..."
 create_symlink "$DOTFILES_DIR/eza" "$CONFIG_HOME/eza"
 
 log "Setting up Claude..."

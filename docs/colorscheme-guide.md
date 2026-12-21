@@ -1,5 +1,13 @@
 # Editor and terminal colors
 
+## Shell
+
+Change the 16 ANSI colors in your terminal to recolor the [Fish shortcuts](../fish/config.fish), the [Rex prompt](../rex/workspace) and the [sunset](../rex/sky.py). The [shared listing theme](../eza/theme.yml) gives lez and eza named colors. bat uses `BAT_THEME=ansi`. Set `NO_COLOR=1` to suppress colored tool output and skip the sunset.
+
+For a single file in an interactive terminal, `dog file.ts` uses [a small theme](../fish/dog-ansi.json) that stores an ANSI foreground code in the last byte of each RGB value. Fish uses Perl to decode those numbers and remove the background before passing the result to `less`. This works with the Dog installed by `./setup.sh --tools-only`. Options, pipes and `command dog` go directly to Dog. Use `command sjq` to bypass the interactive full-document check.
+
+## Neovim
+
 Neovim uses Tokyo Night with the `night` palette. The editor, sidebars and floating windows inherit the terminal background.
 
 | Setting | File |

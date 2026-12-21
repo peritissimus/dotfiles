@@ -1,0 +1,28 @@
+{
+  "name": "Terminal",
+  "themes": [{
+    "name": "Terminal",
+    "style": {
+      "text": "#000027",
+      "editor.foreground": "#000027",
+      "editor.line_number": "#00005a",
+      "syntax": {
+        "comment": { "color": "#00005a", "font_style": "italic" },
+        "keyword": { "color": "#000023", "font_weight": 700 },
+        "string": { "color": "#000020" },
+        "number": { "color": "#000021" },
+        "boolean": { "color": "#000021" },
+        "function": { "color": "#000022" },
+        "property": { "color": "#000024" },
+        "variable.member": { "color": "#000024" },
+        "field": { "color": "#000024" },
+        "title": { "color": "#000022", "font_weight": 700 },
+        "markup.heading": { "color": "#000022", "font_weight": 700 },
+        "constant": { "color": "#000021" },
+        "tag": { "color": "#000022" },
+        "type": { "color": "#000024" },
+        "error": { "color": "#00001f" }
+      }
+    }
+  }]
+}

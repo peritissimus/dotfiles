@@ -155,12 +155,9 @@ if status is-interactive
     functions -e __cached_init
 end
 
-# bat configuration
-set -gx BAT_THEME "Dracula"
-
-# eza configuration
+# Use the terminal palette for file previews and directory listings.
+set -gx BAT_THEME ansi
 set -gx EZA_CONFIG_DIR "$HOME/.config/eza"
-
 
 # Aliases (grouped by functionality)
 ## Development tools
@@ -185,10 +182,6 @@ alias linear="npm run dev --"
 ## Modern CLI tool replacements
 alias cat="bat"
 alias find="fd"
-alias ls="eza"
-alias ll="eza -l --group-directories-first --sort=name"
-alias la="eza -la"
-alias tree="eza --tree"
 
 alias monopgcli="PGPASSWORD=mononest pgcli -h postgres.mononest.local -p 5433 -U mononest -d mononest_dev"
 
@@ -265,6 +258,35 @@ fish_add_path $HOME/.opencode/bin
 # This won't be added again if you remove it.
 source ~/.orbstack/shell/init2.fish 2>/dev/null || :
 
+# Resolve the listing and preview commands after the final PATH change.
+fish_add_path --global --move --path "$HOME/.local/bin"
+set -l listing eza
+command -sq lez; and set listing lez
+alias ls="$listing"
+alias ll="$listing -l --group-directories-first --sort=name"
+alias la="$listing -la"
+alias tree="$listing --tree"
 
-# Added by Antigravity CLI installer
-set -gx PATH "$HOME/.local/bin" $PATH
+# Validate the entire JSON document, even when reading a single field.
+if status is-interactive; and command -sq sjq
+    alias sjq="sjq --no-od"
+end
+
+# Dog accepts RGB themes only. The low byte in dog-ansi.json encodes an ANSI
+# foreground (e.g. #000020 = 32 = green). Drop the painted background and padding.
+if status is-interactive; and test -x "$HOME/.local/bin/dog"; and command -sq perl; and command -sq less
+    set -l dog_theme (path dirname (path resolve (status filename)))/dog-ansi.json
+    function dog --inherit-variable dog_theme --description "Preview a file in terminal colors"
+        if test "$TERM" = dumb
+            set -fx NO_COLOR 1
+        end
+        if not isatty stdout; or test -n "$NO_COLOR"; or test (count $argv) -ne 1; or string match -q -- '-*' "$argv[1]"
+            command dog $argv
+            return
+        end
+        command dog --theme "$dog_theme" --color=always --terminal-width "$COLUMNS" -- "$argv[1]" |
+            perl -pe 's/\e\[48;2;0;0;0m(?: +(?=\e\[0m))?//g; s/\e\[38;2;0;0;/\e[/g' |
+            less -FRX
+        return $pipestatus[1]
+    end
+end

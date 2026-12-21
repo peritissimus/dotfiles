@@ -1,0 +1,12 @@
+# OS, architecture, executable in the archive, SHA-256, GitHub release path
+Darwin arm64 lez 09743a0c66a383445d72998c7be4c57030d2f46598c6a4cc3ec17f37e3f23445 fxrdhan/lez/releases/download/v0.31.0/lez_aarch64-apple-darwin.tar.gz
+Linux arm64 lez 212b3fec90048b0c3f777aa2dc11bcb08ba343d31df850fa97289962bd10cb58 fxrdhan/lez/releases/download/v0.31.0/lez_aarch64-unknown-linux-musl.tar.gz
+Darwin x86_64 lez 0454f4dd53e644aec9d92977c1333ab15c7fa9b6b2bcb7ad0c0146001929fde0 fxrdhan/lez/releases/download/v0.31.0/lez_x86_64-apple-darwin.tar.gz
+Linux x86_64 lez dd0c8e65ba58fb278ce0b1dddaeae874ad8a2cf7739e475189826d59f48cacf5 fxrdhan/lez/releases/download/v0.31.0/lez_x86_64-unknown-linux-musl.tar.gz
+Linux arm64 sjq-linux-aarch64/sjq 3b0f91f1199dcac18e83c626b337fb39eaccbcc77f929b22c9e0334f6c35a289 simdjson/sjq/releases/download/v0.4.1/sjq-linux-aarch64.tar.gz
+Linux x86_64 sjq-linux-x86_64/sjq 60200bcf5fafda15e2a09cff6f9ef920043f4dd2072d87ef802dbbb6ba277f9b simdjson/sjq/releases/download/v0.4.1/sjq-linux-x86_64.tar.gz
+Darwin any sjq-macos-universal/sjq adb3898bf873e929008c172182bcd9debefb53216e36a5f4a4b9345fa9e57861 simdjson/sjq/releases/download/v0.4.1/sjq-macos-universal.tar.gz
+Linux arm64 dog 9efef6bb768eb2cffcf9b2042ac098be93e7452a12c654769f2886dd496d3865 edden27/dog/releases/download/v0.1.1/dog-linux-arm64.tar.gz
+Linux x86_64 dog f3e9206c853a148ac9d0740261653312ee43b3244aed397477aa94c86da3c7fe edden27/dog/releases/download/v0.1.1/dog-linux-x86_64.tar.gz
+Darwin arm64 dog 1ec2df6ef7413f421458089983f3e1c359e7f180a19856c7929a83bb3bb12a74 edden27/dog/releases/download/v0.1.1/dog-macos-arm64.tar.gz
+Darwin x86_64 dog e0cd32eb831b352410885d9884b8bfc9788c1ac9bac6dbd8469ee39103338784 edden27/dog/releases/download/v0.1.1/dog-macos-x86_64.tar.gz

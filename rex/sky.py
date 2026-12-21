@@ -1,35 +1,28 @@
 """A sunset drawn in terminal cells. Each upper half block paints two pixels."""
 
 from itertools import groupby
+from os import getenv
 from random import Random
 from shutil import get_terminal_size
 
-GOLD = (255, 212, 148)
-
-
-def mix(a, b, t):
-    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+# ANSI foreground codes. The corresponding background code is ten higher.
+BLACK, ROSE, GOLD, BLUE, VIOLET = 30, 31, 33, 34, 35
+SHADOW, PEACH, LIGHT, LILAC, STAR = 90, 91, 93, 95, 97
 
 
 def sky_colors(w, horizon, sun, radius, rng):
     altitude = horizon // 2
-    sky = [(12, 16, 41), (47, 36, 103), (145, 85, 178), (255, 126, 150), GOLD]
+    sky = [BLACK, SHADOW, SHADOW, BLUE, VIOLET, LILAC, ROSE, PEACH, PEACH]
     pixels = []
     for y in range(horizon):
-        t = 4 * y / horizon
-        i = int(t)
-        tone = mix(sky[i], sky[i + 1], t - i)
-        row = [tone] * w
+        row = [sky[y * len(sky) // horizon]] * w
         if y < altitude and rng.random() < 0.8:
-            row[rng.randrange(w)] = (179, 184, 242)
+            row[rng.randrange(w)] = STAR
         for x in range(w):
             distance = (x - sun) ** 2 + (y - altitude) ** 2
             if distance <= (radius + 0.35) ** 2:
-                row[x] = mix((255, 252, 210), GOLD, y / horizon)
-            elif distance < (2 * radius) ** 2:
-                row[x] = mix(tone, GOLD, 0.18 * (1 - distance / (4 * radius**2)))
+                row[x] = LIGHT if y <= altitude else GOLD
         pixels.append(row)
-
     return pixels
 
 
@@ -37,9 +30,9 @@ def mountains(pixels, w, h, rng):
     horizon = len(pixels)
     # Ridges are sampled from left to right as fractions of the total height.
     ridges = [
-        ((117, 73, 157), [0.5, 0.43, 0.34, 0.46, 0.42, 0.51, 0.55, 0.5, 0.42, 0.35, 0.47]),
-        ((63, 50, 123), [0.42, 0.50, 0.55, 0.46, 0.54, 0.61, 0.60, 0.57, 0.51, 0.53, 0.46]),
-        ((28, 30, 77), [0.48, 0.56, 0.58, 0.63, 0.67, 0.70, 0.70, 0.67, 0.64, 0.57, 0.53]),
+        (VIOLET, [0.5, 0.43, 0.34, 0.46, 0.42, 0.51, 0.55, 0.5, 0.42, 0.35, 0.47]),
+        (BLUE, [0.42, 0.50, 0.55, 0.46, 0.54, 0.61, 0.60, 0.57, 0.51, 0.53, 0.46]),
+        (SHADOW, [0.48, 0.56, 0.58, 0.63, 0.67, 0.70, 0.70, 0.67, 0.64, 0.57, 0.53]),
     ]
     for shade, heights in ridges:
         for x in range(w):
@@ -53,25 +46,24 @@ def mountains(pixels, w, h, rng):
 def reflection(pixels, w, h, sun, radius, rng):
     horizon = len(pixels)
     for y in range(h - horizon):
-        water = mix((131, 88, 162), (22, 27, 67), y / (h - horizon))
         offset = rng.randint(-1, 1)
-        row = [mix(pixels[horizon - 1 - y][(x + offset) % w], water, 0.6) for x in range(w)]
+        row = [SHADOW] * w
         for _ in range(w // 8):
-            x = rng.randrange(w - 3)
-            row[x : x + 3] = [water] * 3
-        if rng.random() < 0.83:
-            size = rng.randint(1, radius + 1)
+            x = rng.randrange(w - 4)
+            reflected = pixels[horizon - 1 - y][(x + offset) % w]
+            ripple = BLUE if reflected == SHADOW else VIOLET
+            row[x : x + 3] = [ripple] * 3
+        if rng.random() < 0.85:
+            size = rng.randint(1, radius)
             x = sun - size // 2 + rng.randint(-radius // 2, radius // 2)
-            row[x : x + size] = [mix(GOLD, water, y / h)] * size
+            row[x : x + size] = [GOLD if y % 3 else LIGHT] * size
         pixels.append(row)
 
 
 def shore(pixels, w, h, rng, right):
     # A solid shoreline with stepped tiers of pine branches.
-    ink = (11, 14, 32)
-
     def paint(x, y):
-        pixels[y][w - 1 - x if right else x] = ink
+        pixels[y][w - 1 - x if right else x] = BLACK
 
     for x in range(w // 3):
         base = int(h * (0.68 + 0.94 * x / w))
@@ -102,14 +94,14 @@ def landscape(w, h):
 def draw():
     columns, rows = get_terminal_size()
     width, height = min(columns - 4, 120), min(rows - 17, columns // 3, 36)
-    if width < 24 or height < 6:
+    if width < 24 or height < 6 or getenv("NO_COLOR") or getenv("TERM") == "dumb":
         return
     image = landscape(width, height * 2)
     print()
     for upper, lower in zip(image[::2], image[1::2]):
         line = [" "]
         for (fg, bg), run in groupby(zip(upper, lower)):
-            line.append("\033[38;2;%d;%d;%d;48;2;%d;%d;%dm" % (fg + bg))
+            line.append(f"\033[{fg};{bg + 10}m")
             line.append("▀" * len(list(run)))
         print("".join(line) + "\033[0m")
     print()

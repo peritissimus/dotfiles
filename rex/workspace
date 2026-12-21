@@ -1,6 +1,9 @@
 #!/usr/bin/env fish
 set -l root (path resolve (dirname (status filename))/..)
 
+set -l listing eza
+command -sq lez; and set listing lez
+
 # Only the new private shell gets the artwork and a prompt without host details.
 if status is-interactive; and test "$argv[1]" = --scene
     function fish_greeting
@@ -8,17 +11,21 @@ if status is-interactive; and test "$argv[1]" = --scene
     function fish_right_prompt
     end
     function fish_prompt
-        set_color 7aa2f7
+        if test -n "$NO_COLOR"; or test "$TERM" = dumb
+            printf "%s ❯ " (prompt_pwd)
+            return
+        end
+        set_color blue
         printf "%s " (prompt_pwd)
-        set_color bb9af7
+        set_color magenta
         printf "❯ "
         set_color normal
     end
-    function scene --inherit-variable root
+    function scene --inherit-variable root --inherit-variable listing
         pushd "$root"; or return
         clear
         python3 rex/sky.py
-        command eza --icons=always --tree --level=3 nvim/tsrs.nvim
+        command $listing --icons=always --tree --level=3 nvim/tsrs.nvim
         echo
         popd
     end
@@ -44,7 +51,7 @@ if test (count $argv) -gt 1; or test -z "$name"; or string match -q -- '-*' "$na
     echo "Usage: ./rex/workspace [session-name]" >&2
     exit 2
 end
-for tool in rex jq nvim fish python3 eza
+for tool in rex jq nvim fish python3 $listing
     if not command -sq $tool
         echo "Missing $tool" >&2
         exit 1

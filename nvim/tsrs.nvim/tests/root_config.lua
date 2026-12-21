@@ -42,7 +42,7 @@ end
 
 local function info()
   local notify, message = vim.notify, nil
-  vim.notify = function(text) message = text end
+  vim.notify = function(text, ...) message = text end
   vim.cmd.TsrsInfo()
   vim.notify = notify
   return message

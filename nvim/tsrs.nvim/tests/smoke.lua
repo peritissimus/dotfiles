@@ -24,7 +24,7 @@ local function check_rename()
   local target = root .. "/consumer.ts"
   local input, notify, notice = vim.ui.input, vim.notify, nil
   vim.ui.input = function(_, submit) submit(target) end
-  vim.notify = function(message) notice = message end
+  vim.notify = function(message, ...) notice = message end
   vim.cmd("TsrsRenameFile")
   wait("existing destination", function() return notice and notice:find("already exists") end)
   assert(vim.fn.filereadable(root .. "/lib.ts") == 1 and vim.fn.readfile(target)[1]:match("import"))
@@ -116,7 +116,7 @@ local function check()
   check_rename()
   api.nvim_set_current_buf(buf)
   local notify, warning = vim.notify, nil
-  vim.notify = function(msg) warning = msg end
+  vim.notify = function(msg, ...) warning = msg end
   vim.cmd("TsrsRemoveUnusedImports")
   api.nvim_buf_set_lines(buf, -1, -1, false, { "// intervening edit" })
   wait("stale command", function() return warning and warning:match("Buffer changed") end)

@@ -6,6 +6,45 @@ local function toggle_root(_, opts)
   opts.__call_fn(next_opts)
 end
 
+-- nvim_set_current_buf skips SwapExists and can throw E325 after loading an
+-- unlisted buffer. Use :edit only for a real collision in our full-path swap dir.
+local function swap_target(selected, opts)
+  if #selected ~= 1 then return end
+  local entry = require("fzf-lua.path").entry_to_file(selected[1], opts, opts._uri)
+  if entry.uri or entry.terminal or not entry.path or vim.fn.bufloaded(entry.path) == 1 then return end
+  local dir = vim.o.directory:match("^[^,]+//$")
+  local path = vim.uv.fs_realpath(entry.path)
+  if dir and path and vim.uv.fs_stat(dir .. path:gsub("/", "%%") .. ".swp") then return entry, path end
+end
+
+local function open_with_swap(cmd, name)
+  -- Noice's command-line UI hides the recovery choices. Let Neovim show
+  -- them without paging the warning inside the picker's terminal callback.
+  local ui = package.loaded["noice.ui"]
+  local attached, more = ui and ui._attached, vim.o.more
+  if attached then ui.disable() end
+  vim.o.more = false
+  local ok, err = pcall(vim.api.nvim_cmd, { cmd = cmd, args = { name }, magic = { file = false, bar = false } }, {})
+  vim.o.more = more
+  if attached then ui.enable() end
+  if not ok and not err:match("E325:") then error(err) end
+end
+
+local function file_action(cmd, fallback)
+  return function(selected, opts)
+    local actions = require("fzf-lua.actions")
+    local entry, path = swap_target(selected, opts)
+    if not entry then return actions[fallback](selected, opts) end
+    vim.cmd.stopinsert()
+    open_with_swap(cmd == "edit" and vim.wo.winfixbuf and "split" or cmd, entry.path)
+    if vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)) ~= path then return end
+    -- :edit already recorded the jump. A second file_edit would break Ctrl-o.
+    if entry.ctag then return actions.file_edit(selected, opts) end
+    if not opts.no_action_set_cursor and entry.line > 0 then vim.fn.cursor(entry.line, math.max(1, entry.col)) end
+    if not opts.no_action_zz then vim.cmd("normal! zvzz") end
+  end
+end
+
 local function select_layout(opts, items)
   if opts.kind ~= "codeaction" then return {} end
   return {
@@ -117,6 +156,9 @@ return {
       actions = {
         files = {
           true,
+          enter = file_action("edit", "file_edit_or_qf"),
+          ["ctrl-s"] = file_action("split", "file_split"),
+          ["ctrl-v"] = file_action("vsplit", "file_vsplit"),
           ["ctrl-r"] = toggle_root,
           ["alt-c"] = toggle_root,
           -- Send marked entries (or every match) to Trouble on demand.

@@ -66,4 +66,8 @@ These are local measurements on an Apple M4 with Neovim 0.11.3. I used five fres
 
 ## Checks
 
-With the plugins installed and this configuration active, run `nvim --headless -n -i NONE -c 'luafile tests/git_history.lua'` from this directory. It checks the history mappings against a temporary repository with a rename, staged changes and local edits. The [tsrs smoke test](tsrs.nvim/README.md) exercises the TypeScript commands.
+With the plugins installed and this configuration active, run these checks from this directory.
+
+- `nvim --headless -n -i NONE -c 'luafile tests/picker_swap.lua'` checks that the file picker respects Neovim's swap choices, opens splits and returns from a search result with one `Ctrl-o`. It uses a temporary file and swap directory.
+- `nvim --headless -n -i NONE -c 'luafile tests/git_history.lua'` checks the history mappings against a temporary repository with a rename, staged changes and local edits.
+- The [tsrs checks](tsrs.nvim/README.md) exercise TypeScript commands and workspace configuration.

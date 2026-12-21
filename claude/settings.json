@@ -153,6 +153,9 @@
     },
     "claude-opus-4-8": {
       "autoCompactWindow": "auto"
+    },
+    "claude-opus-5-6": {
+      "effortLevel": "high"
     }
   },
   "tui": "fullscreen",

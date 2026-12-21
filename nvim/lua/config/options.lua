@@ -1,44 +1,53 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = ","
-vim.g.tmux_navigator_save_on_switch = 2
-vim.g.tmux_navigator_disable_when_zoomed = 1
-
-vim.opt.number = true
-vim.opt.title = true
-vim.opt.autoindent = true
-vim.opt.smartindent = true
-vim.opt.hlsearch = true
-vim.opt.backup = false
-vim.opt.showcmd = true
-vim.opt.laststatus = 2
-vim.opt.expandtab = true
-vim.opt.scrolloff = 10
-vim.opt.backupskip = { "/tmp/*", "/private/tmp/*" }
-vim.opt.inccommand = "split"
-vim.opt.ignorecase = true
-vim.opt.smarttab = true
-vim.opt.breakindent = true
-vim.opt.shiftwidth = 2
-vim.opt.tabstop = 2
-vim.opt.wrap = false
-vim.opt.backspace = { "start", "eol", "indent" }
-vim.opt.wildignore:append({ "*/node_modules/*", "*/.git/*", "*/dist/*", "*/build/*" })
-vim.opt.splitbelow = true
-vim.opt.splitright = true
-vim.opt.splitkeep = "cursor"
-vim.opt.mouse = ""
-vim.opt.spelllang = "en_us"
-vim.opt.foldmethod = "marker"
-vim.opt.cmdheight = 0
-vim.opt.formatoptions:append({ "r" })
-
 vim.g.snacks_animate = false
 
--- Undercurl in terminals that support it
-vim.cmd([[let &t_Cs = "\e[4:3m"]])
-vim.cmd([[let &t_Ce = "\e[4:0m"]])
+-- Installed servers and formatters work before opening the package manager.
+local bin = vim.fn.stdpath("data") .. "/mason/bin"
+if vim.fn.isdirectory(bin) == 1 then vim.env.PATH = bin .. ":" .. vim.env.PATH end
+
+local opt = vim.opt
+opt.title = true
+opt.termguicolors = true
+opt.number = true
+opt.cursorline = true
+opt.cursorlineopt = "number"
+opt.fillchars:append({ eob = " " })
+opt.relativenumber = true
+opt.signcolumn = "yes"
+opt.laststatus = 2
+opt.showmode = false
+opt.cmdheight = 0
+opt.scrolloff = 10
+opt.sidescrolloff = 8
+opt.wrap = false
+opt.linebreak = true
+opt.breakindent = true
+opt.splitbelow = true
+opt.splitright = true
+opt.splitkeep = "cursor"
+opt.foldmethod = "marker"
+opt.foldlevel = 99
+opt.ignorecase = true
+opt.smartcase = true
+opt.inccommand = "split"
+opt.expandtab = true
+opt.smartindent = true
+opt.shiftwidth = 2
+opt.tabstop = 2
+opt.mouse = ""
+opt.spelllang = "en_us"
+opt.timeoutlen = 300
+opt.updatetime = 200
+opt.undofile = true
+opt.jumpoptions = "view"
+opt.completeopt = "menu,menuone,noselect"
+opt.wildmode = "longest:full,full"
+opt.wildignore:append({ "*/node_modules/*", "*/.git/*", "*/dist/*", "*/build/*" })
+opt.sessionoptions = { "buffers", "curdir", "tabpages", "winsize", "help", "globals", "skiprtp", "folds" }
+if not vim.env.SSH_CONNECTION then opt.clipboard = "unnamedplus" end
 
 vim.filetype.add({
-	extension = { astro = "astro" },
-	filename = { Podfile = "ruby" },
+  extension = { astro = "astro", fs = "glsl", vs = "glsl" },
+  filename = { Podfile = "ruby" },
 })

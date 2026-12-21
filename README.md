@@ -1,165 +1,93 @@
-# Dotfiles
+# dotfiles
 
-My personal dotfiles for setting up a development environment on macOS and Linux. These configurations focus on creating a productive and aesthetically pleasing terminal-based workflow.
+I work in [Neovim](nvim/README.md) and [Fish](fish/config.fish) inside [Rex](rex/init.lua). On macOS, [AeroSpace](aerospace/aerospace.toml) handles the windows. My editor talks directly to `tsrs` through a [small Lua plugin](nvim/tsrs.nvim/README.md) that lives here.
 
-![ScreenShotSetup](https://raw.githubusercontent.com/peritissimus/dotfiles/main/assets/setup-screenshot.png)
+![Two Rex panes. Neovim shows the TypeScript plugin on the left. A Fish prompt and the plugin’s file tree sit below a pixel sunset on the right.](assets/setup-screenshot.png)
 
-## Features
+*Captured from two live Rex panes. [Open the same workspace](#open-the-workspace) · [Keyboard shortcuts](#keys-i-use-every-day) · [Set up a Mac](#set-up-a-mac)*
 
-- **Terminal** — Rex with Fish on macOS, with Ghostty as the fallback
-- **Editor** — [Standalone Neovim](nvim/README.md) with a [local tsrs plugin](nvim/tsrs.nvim/README.md) for TypeScript and JavaScript
-- **Multiplexer**: Tmux configuration with Tmuxinator profiles
-- **Window Management** — AeroSpace for macOS, i3 for Linux
-- **Productivity**: Raycast scripts and custom utilities
+## What I changed with Codex
 
-## Prerequisites
+I wanted to know how long I waited between picking a TypeScript file and getting a useful answer from the editor. I had Codex drive Rex with my usual keys, open the same file, request a hover and check the signature. Then I changed one thing at a time.
 
-- Git
-- macOS or Linux
-- Homebrew (for macOS)
+| Median after pressing Enter in the file picker | LazyVim + tsserver | LazyVim + tsrs | My config + tsrs |
+| --- | ---: | ---: | ---: |
+| File opens | 118 ms | 100 ms | **25 ms** |
+| First diagnostics | 6.97 s | 473 ms | **410 ms** |
+| First hover | 7.10 s | 533 ms | **463 ms** |
 
-## Installation
+Switching language servers saved most of the wait. Replacing LazyVim with [my own config](nvim/init.lua) cut the time to open the file. I kept lazy.nvim for loading plugins and went from 51 plugin entries to 37.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/peritissimus/dotfiles.git
-   cd dotfiles
-   ```
+All 577 original mode and key combinations still had mappings. I tested a smaller set of workflows end to end, including jumping to a definition and back, applying a code action and reading a file’s history.
 
-2. Make the setup script executable:
-   ```bash
-   chmod +x setup.sh
-   ```
+These are local measurements on an Apple M4 running Neovim 0.11.3. I used fresh editor processes and warm filesystem caches. The hover checks used different endpoints. [See the method and checks](nvim/README.md#measuring-the-migration).
 
-3. Run the setup script:
-   ```bash
-   ./setup.sh
-   ```
+## Open the workspace
 
-The setup script will:
-- Install required packages via Homebrew (macOS)
-- Set up Fish shell as default
-- Install development tools (Node.js, Python, Rust, Go)
-- Install and configure terminal utilities
-- Create necessary symlinks
-- Install Nerd Fonts (Meslo and FiraCode)
+With Rex, Fish, Neovim, Python 3, jq, eza and a Nerd Font installed, run this from the checkout.
 
-## Key Components
-
-### Shell (Fish)
-- Configured with Fisher package manager
-- Includes Tide prompt
-- Z for directory jumping
-- Custom functions and aliases
-
-### System summary (macOS)
-
-Run `sys` for a snapshot of CPU, memory, disk, battery, network, open ports and the busiest processes. The meters adapt to the pane width. At 76 columns and wider the CPU and memory tables sit side by side. The arrow marks the sort column. Run `sys -n 10` for ten rows per list or `sys -n 0` to hide both lists. `NO_COLOR=1 sys` keeps the dashboard in monochrome. Piping or redirecting `sys` produces the plain report.
-
-The network row shows the primary interface's address and gateway, the Wi-Fi network name, and any VPN interface. macOS hides the Wi-Fi name from command-line tools until you run `sudo ipconfig setverbose 1`. Until then `sys` shows "name hidden". For a Tailscale address it shows the machine's MagicDNS name, such as `citadel.tailnet.ts.net`. The ports row lists TCP ports that your processes listen on, grouped by process. It leaves out macOS services and ports in the dynamic range (49152 and up), which apps pick at random. Highlighted ports accept connections from the network. The rest only accept connections from this Mac. The plain report writes these as `*:4000` and `localhost:5432`.
-
-[`scripts/sys`](scripts/sys) builds [the C program](scripts/sys.c) with Apple's Command Line Tools on first use and after edits. The executable stays in `scripts/.build/`. The report uses one system `ps` snapshot and checks listening sockets owned by your user. Run `python3 tests/test_sys.py` to check the terminal and plain layouts.
-
-### Terminal (Rex and Ghostty)
-
-AeroSpace opens Rex with Alt+Enter when the app is installed. Otherwise it opens Ghostty.
-Install [Rex](https://www.superlogical.com/rex) separately. To set up just Rex from this checkout, run `./rex/install.sh`.
-
-- [Server keybindings](rex/init.lua) use Ctrl+A as the prefix. Press Ctrl+A then Ctrl+R for repeat mode. Escape or Enter ends it.
-- [Mac shortcuts](rex/macos/shortcuts.json) bind Command + backtick to Quick Terminal.
-- The Rex installer links these two files individually and preserves differing local copies. The Lua path follows `REX_CONFIG`, then `$XDG_CONFIG_HOME/rex/init.lua`, then `~/.config/rex/init.lua`.
-- After editing Lua, run `rex config check && rex config reload`. See the [Rex configuration guide](https://www.superlogical.com/rex/docs/customize/config).
-
-On a new Mac, quit Rex and run [`./rex/macos/preferences.sh`](rex/macos/preferences.sh) to restore the selected appearance, pane, sidebar and agent naming settings. This optional step uses Rex 1.0.1 preference keys. Open Rex and use **Import Theme File** to select [perterm](rex/themes/perterm). Sessions, connections and machine IDs stay local.
-
-For agent integration, run `rex skill setup --session-naming=false` after installing your agents. Check the generated skills and hooks with `rex skill status`.
-
-### Editor (Neovim)
-
-I moved from LazyVim to a [Lua config](nvim/init.lua) that uses lazy.nvim to load plugins. For TypeScript and JavaScript, my [local plugin](nvim/tsrs.nvim/README.md) connects Neovim's built-in LSP client directly to `tsrs`. Install `tsrs` in your project or on `PATH`.
-
-Start with `Space f f` to open a file, `K` for hover, `gd` to jump to a definition and `Ctrl-o` to return. Use `Space c a` for code actions and `Space g h b` for line blame.
-
-[Setup and shortcuts](nvim/README.md) · [What changed and how I measured it](nvim/README.md#measuring-the-migration)
-
-### Window Management
-- **macOS** — Setup installs [AeroSpace](https://nikitabobko.github.io/AeroSpace/guide) and links [aerospace.toml](aerospace/aerospace.toml). Allow AeroSpace in System Settings → Privacy & Security → Accessibility when prompted. Alt+1 through Alt+8 select workspaces. In Rex, use Ctrl+A then 1–9 to select a tab.
-- **Linux**: i3 window manager configuration
-
-### Terminal Multiplexer (Tmux)
-- Custom status line
-- Keybindings for efficient pane/window management
-- Tmuxinator profiles for project-specific layouts
-
-### Development Tools
-- Node.js environment
-- Rust toolchain
-- Go development setup
-- Python environment
-- Various CLI utilities (ripgrep, fzf, jq, etc.)
-
-## Directory Structure
-```
-dotfiles
-├── setup.sh                # Main setup script
-├── rex/                   # Rex bindings, Mac preferences and perterm theme
-├── ghostty/               # Ghostty fallback configuration
-├── alacritty/             # Alacritty (alternate terminal)
-├── iterm2/                # iTerm2 color schemes
-├── nvim/                  # Neovim configuration
-│   ├── init.lua
-│   └── lua/              # Lua configuration files
-├── fish/                  # Fish shell configuration
-├── starship/              # Starship prompt configuration
-├── eza/                   # eza (modern ls) theme
-├── tmux/                  # Tmux configuration
-├── tmuxinator/            # Tmuxinator project profiles
-├── aerospace/             # AeroSpace (macOS) configuration
-├── i3/                    # i3 (Linux) configuration
-├── raycast/               # Raycast scripts and commands
-├── claude/                # Claude Code configuration and agents
-├── scripts/               # Custom CLI scripts and utilities
-└── tools/                 # Tool-specific configs
+```sh
+./rex/workspace
 ```
 
-## Customization
+Select **Dotfiles → Workspace** in Rex. Neovim opens the plugin source on the left. The right pane runs a private Fish shell with a short prompt and a [sunset](rex/sky.py) drawn with terminal characters. The scene fits the pane when it opens. Run `scene` to redraw it later. Running the [launcher](rex/workspace) again leaves the existing session alone.
 
-### Adding New Configurations
-1. Create a new directory for your configuration
-2. Add the configuration files
-3. Update `setup.sh` to include the new symlinks
+My regular shell uses [Starship](starship/starship.toml). [Fish](fish/config.fish) maps `ls`, `ll`, `la` and `tree` to [eza](eza/theme.yml), `find` to fd and `cat` to bat. I use `command cat` when I just want the bytes.
 
-### Modifying Existing Configurations
-- Each tool's configuration is contained in its respective directory
-- Configuration files are extensively commented for easy modification
-- The setup script can be re-run after making changes
+## Keys I use every day
 
-## Maintenance
+| Where | Keys | Action |
+| --- | --- | --- |
+| AeroSpace | `Alt+Enter` · `Alt+1…8` | Open Rex, falling back to [Ghostty](ghostty/config) · switch workspaces |
+| Rex | `Ctrl+A` then `1…9` | Switch tabs |
+| Rex | `Ctrl+A` then `\|` or `-` | Split right or down |
+| Rex | `Ctrl+A` then `h j k l` · `m` | Focus a pane · zoom the pane |
+| Neovim | `Space f f` · `Space s g` | Find a file · search text |
+| Neovim | `K` · `gd` · `Ctrl-o` | Hover · go to definition · go back |
+| Neovim | `Space c a` · `Space c A` | Code actions for the cursor or selection · file-wide source actions |
+| Neovim | `Space g h b` · `Space g h B` | Blame the line · annotate the file |
+| Neovim | `Space g f` · `Space g F` | File history · follow renames |
+| Neovim | `Ctrl-/` | Toggle the project terminal |
 
-To update all tools and configurations:
+Uppercase letters in Neovim mean Shift. In Rex, press `Ctrl+A` then `Ctrl+R` to enter repeat mode. Use `Shift+H/J/K/L` to resize and Enter or Escape to finish. In Neovim, pause after `Space` for the menu or browse the [full shortcut list](nvim/README.md#daily-shortcuts).
 
-1. Pull the latest changes:
-   ```bash
-   git pull origin main
-   ```
+## Set up a Mac
 
-2. Re-run the setup script:
-   ```bash
-   ./setup.sh
-   ```
+```sh
+git clone https://github.com/peritissimus/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+```
 
-## Contributing
+**For Rex alone**, install [Rex](https://www.superlogical.com/rex) and a Nerd Font separately. I use JetBrainsMono Nerd Font Mono.
 
-Feel free to fork this repository and customize it for your needs. If you make improvements that might be useful to others, please submit a pull request.
+```sh
+./rex/install.sh
+rex config check && rex config reload
+```
 
-## Acknowledgments
+The [installer](rex/install.sh) links the [keybindings](rex/init.lua) and [Mac shortcuts](rex/macos/shortcuts.json). It keeps differing local copies and prints their paths. Compare them before replacing anything. Command + backtick opens Quick Terminal.
 
-These dotfiles are inspired by and include configurations from various sources:
-- [LazyVim](https://github.com/LazyVim/LazyVim)
-- [Fish Shell](https://fishshell.com/)
-- [Alacritty](https://github.com/alacritty/alacritty)
-- Various community configurations and best practices
+For the same appearance, quit Rex and run [`./rex/macos/preferences.sh`](rex/macos/preferences.sh). This optional script uses Rex 1.0.1 preference keys. Reopen Rex and use **Import Theme File** to load [perterm](rex/themes/perterm). To connect agents, run `rex skill setup --session-naming=false` and check `rex skill status`.
 
-## License
+**For Neovim**, follow the [editor setup](nvim/README.md). Install `tsrs` in your project or on `PATH`. Open a TypeScript file and run `:TsrsInfo` to check the binary and workspace.
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+> [!WARNING]
+> [`./setup.sh`](setup.sh) is my machine bootstrap. It can remove existing config directories, including `~/.config/nvim` and `~/.claude`, before linking this checkout. It also replaces Fisher plugins, installs global packages and can change the login shell. Read it, back up your files and adapt the machine-specific paths and aliases first.
+
+For everyday updates I use `git pull --ff-only`, restart Neovim and run `exec fish`. Linked files already point at this checkout.
+
+## Other tools
+
+- **[sys](scripts/sys)** shows CPU, memory, disk, battery, network, listening ports and busy processes on macOS. It builds [the C program](scripts/sys.c) with Apple’s Command Line Tools on first use and after edits. The executable stays in `scripts/.build/`.
+- **[tmux](tmux/.tmux.conf)** and [Tmuxinator](tmuxinator/) hold my other terminal layouts. [i3](i3/config) handles Linux windows.
+
+<details>
+<summary>Using sys in a narrow pane or a pipe</summary>
+
+At 76 columns the CPU and memory lists fit side by side. Use `sys -n 10` for ten rows per list or `sys -n 0` to hide both. `NO_COLOR=1 sys` keeps the layout in monochrome. Redirecting output produces a plain report.
+
+The network row can include addresses, Wi-Fi and VPN details. macOS may hide the network name. The ports row groups your TCP listeners by process and omits system services and dynamic ports from 49152 up. Highlighted ports listen beyond localhost. In plain output, look for `*:4000` or `localhost:5432`.
+
+</details>
+
+MIT License

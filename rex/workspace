@@ -1,0 +1,61 @@
+#!/usr/bin/env fish
+set -l root (path resolve (dirname (status filename))/..)
+
+# Only the new private shell gets the artwork and a prompt without host details.
+if status is-interactive; and test "$argv[1]" = --scene
+    function fish_greeting
+    end
+    function fish_right_prompt
+    end
+    function fish_prompt
+        set_color 7aa2f7
+        printf "%s " (prompt_pwd)
+        set_color bb9af7
+        printf "❯ "
+        set_color normal
+    end
+    function scene --inherit-variable root
+        pushd "$root"; or return
+        clear
+        python3 rex/sky.py
+        command eza --icons=always --tree --level=3 nvim/tsrs.nvim
+        echo
+        popd
+    end
+    # Rex starts detached panes at 80x24. Refit when the window first appears.
+    function __scene_resize --on-signal WINCH
+        if test -z (commandline)
+            scene
+            commandline -f repaint
+        end
+    end
+    function __scene_done --on-event fish_preexec
+        functions -e __scene_resize __scene_done
+    end
+    scene
+    return
+end
+
+set -l name Dotfiles
+if set -q argv[1]
+    set name $argv[1]
+end
+if test (count $argv) -gt 1; or test -z "$name"; or string match -q -- '-*' "$name"
+    echo "Usage: ./rex/workspace [session-name]" >&2
+    exit 2
+end
+for tool in rex jq nvim fish python3 eza
+    if not command -sq $tool
+        echo "Missing $tool" >&2
+        exit 1
+    end
+end
+set -l sessions (rex session ls --json); or exit 1
+if not contains -- "$name" (printf '%s\n' $sessions | jq -r '.sessions[].label')
+    set -l ids (rex new "$name" --window Workspace -c "$root" --json -- \
+        nvim -i NONE nvim/tsrs.nvim/lua/tsrs/init.lua | jq -er '.session_id, .initial_windows[0].block_ids[0]')
+    test (count $ids) = 2; or exit 1
+    rex split -s "$ids[1]" -b "$ids[2]" -c "$root" --split right --ratio 38 --label Shell --focus=false -- \
+        fish -i --private -C 'source rex/workspace --scene' >/dev/null; or exit 1
+end
+echo "In Rex, select $name → Workspace. Run scene in the right pane to redraw."

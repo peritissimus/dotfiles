@@ -512,6 +512,65 @@ static void memory_detail(Memory stats) {
     }
 }
 
+// Read ps and ipconfig through a pipe. No shell or temporary snapshots.
+typedef struct { FILE *out; pid_t pid; } Reader;
+
+static Reader start(char *const argv[]) {
+    int pipefd[2];
+    if (pipe(pipefd)) err(1, "pipe");
+    posix_spawn_file_actions_t actions;
+    if (posix_spawn_file_actions_init(&actions) ||
+        posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO) ||
+        posix_spawn_file_actions_addclose(&actions, pipefd[0]) ||
+        posix_spawn_file_actions_addclose(&actions, pipefd[1])) errx(1, "cannot set up pipe");
+    Reader r = {0};
+    int error = posix_spawnp(&r.pid, argv[0], &actions, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&actions);
+    close(pipefd[1]);
+    if (error) {
+        close(pipefd[0]);
+        warnx("%s: %s", argv[0], strerror(error));
+        return (Reader){0};
+    }
+    r.out = fdopen(pipefd[0], "r");
+    if (!r.out) err(1, "fdopen");
+    return r;
+}
+
+static bool finish(Reader r) {
+    if (!r.out) return false;
+    bool ok = !ferror(r.out);
+    fclose(r.out);
+    int status;
+    while (waitpid(r.pid, &status, 0) < 0) if (errno != EINTR) return false;
+    return ok && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+// macOS hides the network name from apps without Location Services. ipconfig
+// reports it once `sudo ipconfig setverbose 1` has been run.
+static bool wifi_name(const char *iface, char *ssid, size_t size) {
+    CFStringRef key = CFStringCreateWithFormat(NULL, NULL, CFSTR("State:/Network/Interface/%s/AirPort"), iface);
+    CFPropertyListRef airport = key ? SCDynamicStoreCopyValue(NULL, key) : NULL;
+    if (key) CFRelease(key);
+    if (!airport) return false;
+    CFRelease(airport);
+    *ssid = 0;
+    Reader r = start((char *[]){"/usr/sbin/ipconfig", "getsummary", (char *)iface, NULL});
+    char *line = NULL;
+    size_t cap = 0;
+    while (r.out && getline(&line, &cap, r.out) >= 0) {
+        char *text = line + strspn(line, " \t");
+        if (strncmp(text, "SSID : ", 7)) continue;
+        text[strcspn(text, "\r\n")] = 0;
+        if (strcmp(text + 7, "<redacted>")) strlcpy(ssid, text + 7, size);
+        printable(ssid);
+        break;
+    }
+    free(line);
+    finish(r);
+    return true;
+}
+
 static void network_address(int gap, const char *iface, const char *ip, const char *tag) {
     int width = columns - indent;
     int pair = cells(iface) + 2 + cells(ip);
@@ -557,12 +616,18 @@ static void network(void) {
         break;
     }
     if (dashboard) row(indent < 12 ? "Net" : "Network");
+    char ssid[256];
+    bool wifi = *iface && wifi_name(iface, ssid, sizeof ssid);
     if (dashboard && *iface) {
         network_address(0, iface, *ip ? ip : "no address", "");
         field(1, dim, "→ %s", gateway);
+        if (wifi && *ssid) field(3, body, "Wi-Fi %s", ssid);
+        else if (wifi) field(3, dim, "Wi-Fi name hidden");
     } else if (*iface) {
         row(iface);
-        printf("%s  %sgateway %s%s\n", *ip ? ip : "no address", dim, gateway, reset);
+        printf("%s  %sgateway %s%s", *ip ? ip : "no address", dim, gateway, reset);
+        if (wifi) printf("  Wi-Fi %s", *ssid ? ssid : "(name hidden)");
+        putchar('\n');
     } else {
         if (dashboard) field(0, alert, "offline");
         else { row("status"); puts("offline"); }
@@ -600,40 +665,6 @@ typedef struct {
     char label[128];
 } Process;
 static Process *processes;
-
-// Read ps through a pipe. No shell or temporary snapshots.
-typedef struct { FILE *out; pid_t pid; } Reader;
-
-static Reader start(char *const argv[]) {
-    int pipefd[2];
-    if (pipe(pipefd)) err(1, "pipe");
-    posix_spawn_file_actions_t actions;
-    if (posix_spawn_file_actions_init(&actions) ||
-        posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO) ||
-        posix_spawn_file_actions_addclose(&actions, pipefd[0]) ||
-        posix_spawn_file_actions_addclose(&actions, pipefd[1])) errx(1, "cannot set up pipe");
-    Reader r = {0};
-    int error = posix_spawnp(&r.pid, argv[0], &actions, NULL, argv, environ);
-    posix_spawn_file_actions_destroy(&actions);
-    close(pipefd[1]);
-    if (error) {
-        close(pipefd[0]);
-        warnx("%s: %s", argv[0], strerror(error));
-        return (Reader){0};
-    }
-    r.out = fdopen(pipefd[0], "r");
-    if (!r.out) err(1, "fdopen");
-    return r;
-}
-
-static bool finish(Reader r) {
-    if (!r.out) return false;
-    bool ok = !ferror(r.out);
-    fclose(r.out);
-    int status;
-    while (waitpid(r.pid, &status, 0) < 0) if (errno != EINTR) return false;
-    return ok && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-}
 
 // Listening TCP sockets owned by your user, one entry per process and port.
 typedef struct {

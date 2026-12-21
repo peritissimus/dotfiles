@@ -42,7 +42,27 @@ autocmd("FileType", {
   pattern = "checkhealth",
   command = "setlocal nonumber norelativenumber signcolumn=no",
 })
+autocmd("BufWinEnter", {
+  pattern = "gitsigns://*",
+  callback = function(e)
+    local rev, path = e.match:match("^gitsigns://.+//(:?[^:]+):(.+)$")
+    local commit = e.match:match("//(%x+)$")
+    if commit then
+      vim.b[e.buf].git_revision = "Commit  ·  " .. commit:sub(1, 8)
+    elseif path then
+      if rev:match("^%x+$") then rev = rev:sub(1, 8) end
+      vim.b[e.buf].git_revision = (rev == ":0" and "Index" or rev) .. "  ·  " .. vim.fn.fnamemodify(path, ":t")
+    else
+      return
+    end
+    vim.keymap.set("n", "q", function()
+      -- Gitsigns can edit the index. Its temporary buffer is wiped on close.
+      if vim.bo.modified then return vim.notify("Save or undo the index edits first", vim.log.levels.WARN) end
+      vim.cmd.close()
+    end, { buffer = e.buf, desc = "Close Git Revision" })
+  end,
+})
 autocmd("FileType", {
-  pattern = { "help", "checkhealth", "qf", "lspinfo", "man", "notify" },
+  pattern = { "help", "checkhealth", "gitsigns-blame", "qf", "lspinfo", "man", "notify" },
   callback = function(e) vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = e.buf, silent = true }) end,
 })

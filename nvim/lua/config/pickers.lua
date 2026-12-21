@@ -96,18 +96,13 @@ for _, lhs in ipairs({ "E", "fE" }) do
 end
 map("be", function() Snacks.picker.buffers() end, "Buffer Explorer")
 map("ge", function() Snacks.picker.git_status() end, "Git Explorer")
-local function history(kind)
-  return function()
-    local opts = {}
-    if vim.o.columns < 120 then
-      opts.layout = { preset = "vertical", layout = { width = 0.92, min_width = 1, height = 0.88, min_height = 1 } }
-    end
-    Snacks.picker[kind](opts)
-  end
+local function history(kind, follow)
+  return function() require("config.git_history")(kind, follow) end
 end
-map("gb", history("git_log_line"), "Git Blame Line")
-map("gf", history("git_log_file"), "Git Current File History")
-map("gL", function() Snacks.picker.git_log() end, "Git Log (cwd)")
+map("gb", history("git_log_line"), "Git Line History")
+map("gf", history("git_log_file"), "Git File History")
+map("gF", history("git_log_file", true), "File History (Follow Renames)")
+map("gL", history("git_log"), "Git Log (cwd)")
 map("gB", function() Snacks.gitbrowse() end, "Git Browse (open)", { "n", "x" })
 map("gY", function()
   Snacks.gitbrowse({ open = function(url) vim.fn.setreg("+", url) end })

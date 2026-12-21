@@ -6,45 +6,13 @@ local logo = [[
 ██║     ███████╗██║  ██║██║   ██║   ██║███████║███████║██║██║ ╚═╝ ██║╚██████╔╝███████║
 ╚═╝     ╚══════╝╚═╝  ╚═╝╚═╝   ╚═╝   ╚═╝╚══════╝╚══════╝╚═╝╚═╝     ╚═╝ ╚═════╝ ╚══════╝]]
 
--- Skip Snacks' extra git log --follow pass. Show the picker while Git
--- computes the file or line history so slow queries can be cancelled.
-local function git_log_finder(extra_args)
-  return function(_, ctx)
-    local git = require("snacks.picker.source.git")
-    local Proc = require("snacks.picker.source.proc")
-    local file = vim.fs.normalize(vim.api.nvim_buf_get_name(ctx.filter.current_buf))
-    local dir = vim.fs.dirname(file)
-    local cwd = Snacks.git.get_root(dir) or dir
-    local args = git.git(
-      "log",
-      "--pretty=format:%h %s (%ch) <%an>",
-      "--abbrev-commit",
-      "--decorate",
-      "--date=short",
-      "--color=never",
-      "--no-show-signature",
-      "--no-patch"
-    )
-    vim.list_extend(args, extra_args(file, ctx))
-    return Proc.proc(
-      ctx:opts({
-        cwd = cwd,
-        cmd = "git",
-        args = args,
-        transform = function(item)
-          local commit, msg, date, author = item.text:match("^(%S+) (.*) %((.*)%) <(.*)>$")
-          if not commit then return false end
-          item.cwd = cwd
-          item.commit = commit
-          item.msg = msg
-          item.date = date
-          item.author = author
-          item.file = file
-        end,
-      }),
-      ctx
-    )
-  end
+local function history(title)
+  return {
+    title = title,
+    show_delay = 0,
+    follow = false,
+    confirm = "focus_preview",
+  }
 end
 
 return {
@@ -67,14 +35,10 @@ return {
       picker = {
         enabled = false,
         sources = {
-          git_log_file = { show_delay = 0, finder = git_log_finder(function(file) return { "--", file } end) },
-          git_log_line = {
-            show_delay = 0,
-            finder = git_log_finder(function(file, ctx)
-              local row = vim.api.nvim_win_get_cursor(ctx.filter.current_win)[1]
-              return { "-L", row .. ",+1:" .. file }
-            end),
-          },
+          -- The default Enter action checks out a commit or replaces a file.
+          git_log = { confirm = "focus_preview" },
+          git_log_file = history("File History"),
+          git_log_line = history("Line History"),
         },
       },
       dashboard = {
@@ -163,7 +127,7 @@ return {
         { "<leader>dp", group = "profiler" },
         { "<leader>f", group = "files" },
         { "<leader>g", group = "git" },
-        { "<leader>gh", group = "hunks" },
+        { "<leader>gh", group = "blame & hunks" },
         { "<leader>q", group = "session" },
         { "<leader>s", group = "search" },
         { "<leader>sn", group = "notifications" },

@@ -22,7 +22,8 @@ local function attach(buf)
   map("<leader>ghb", function() git.blame_line({ full = true }) end, "Blame Line")
   map("<leader>ghB", function() git.blame() end, "Blame Buffer")
   map("<leader>ghd", git.diffthis, "Diff This")
-  map("<leader>ghD", function() git.diffthis("~") end, "Diff Against Previous Revision")
+  -- A tilde in the revision URI can stop :diffsplit from opening the buffer.
+  map("<leader>ghD", function() git.diffthis("HEAD^") end, "Diff Against Previous Revision")
 end
 
 local signs = {
@@ -36,6 +37,11 @@ return {
   {
     "lewis6991/gitsigns.nvim",
     event = { "BufReadPost", "BufNewFile" },
-    opts = { on_attach = attach, signs = signs, signs_staged = vim.deepcopy(signs) },
+    opts = {
+      on_attach = attach,
+      signs = signs,
+      signs_staged = vim.deepcopy(signs),
+      preview_config = { border = "rounded", row = 1, col = 0 },
+    },
   },
 }

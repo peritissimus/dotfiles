@@ -2,6 +2,18 @@ local keymap = vim.keymap
 local function map(lhs, rhs, desc, mode) keymap.set(mode or "n", lhs, rhs, { silent = true, desc = desc }) end
 local function leader(lhs, rhs, desc) map("<leader>" .. lhs, rhs, desc) end
 
+-- Keep macro replay when upgrading. Neovim 0.13 assigns Q to multiple cursors.
+if vim.fn.has("nvim-0.13") == 1 then
+  keymap.set({ "n", "x" }, "Q", function()
+    local mode = vim.fn.mode()
+    if mode ~= "n" and mode ~= "V" then return "Q" end
+    local register = vim.fn.reg_recorded()
+    if register == "" then return "" end
+    if mode == "V" then return ":normal! @" .. register .. "<cr>" end
+    return "@" .. register
+  end, { expr = true, silent = true, desc = "Replay Last Macro" })
+end
+
 map("x", '"_x', "Delete Character Without Yanking")
 map("+", "<C-a>", "Increment")
 map("-", "<C-x>", "Decrement")

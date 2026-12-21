@@ -17,9 +17,15 @@ Space is the leader. Pause after it for which-key or use `Space s k` to search m
 | `Ctrl-r` or `Alt-c` in fzf | Switch search roots while keeping the query |
 | `Ctrl-t` in fzf | Send results to Trouble |
 | `Space e` / `Space E` | Explore either root. Below 110 columns, choosing a file closes the floating list. |
-| `Space g f` / `Space g b` | File / line history without a separate rename scan |
-| `Space g h` | Git hunk actions |
+| `Space g h b` / `Space g h Shift+B` | Blame the current line / annotate the whole file |
+| `Space g f` / `Space g Shift+F` | File history at this path / follow earlier names |
+| `Space g b` / `Space g Shift+L` | Line history / repository history |
+| `Space g s` / `Space g d` / `Space g e` | Status, changed files and Git explorer |
+| `[h` / `]h` / `Space g h p` | Previous hunk, next hunk and inline preview |
+| `Space g h d` / `Space g h Shift+D` | Compare with the index / previous revision |
+| `Space g g` / `Space g Shift+G` | Lazygit at the project root / current directory |
 | `Ctrl-/` | Hide or reopen the project terminal |
+| `Q` | Replay the last recorded macro in normal mode or for each selected line, including on Neovim 0.13 |
 | `K` / `gd` / `Ctrl-o` | Hover, jump to definition, return |
 | `Space c a` / `Space c Shift+A` | Code actions at the cursor or on selected text / file-wide source actions |
 | `Space c Shift+M` / `Space c o` / `Space c u` | TypeScript and JavaScript imports — add missing, organize or remove unused |
@@ -32,10 +38,18 @@ Space is the leader. Pause after it for which-key or use `Space s k` to search m
 | `Space n x` / `:Nx` / `:NxActions` | Pick and run an Nx target or configuration from the workspace root |
 | `Space l` / `Space L` | Plugins / changelog |
 
-Signs and underlines mark diagnostics. Move to the issue and pause after `Space c` to see the code menu. Press `a` to preview a fix, then Enter to apply or Esc to cancel. If no server provides actions for this file, the shortcut explains why. Fzf-lua uses Delta for previews when installed and its built-in diff otherwise.
+Pause after `Space g` for Git commands or `Space g h` for blame and hunks. In full-file blame, use `s` to inspect a commit, `d` for its diff and `q` to close the annotation. In a comparison, `q` in the revision pane closes it. Saving an edited Index pane stages that version.
+
+File, line and repository history show a diff as you move. Enter focuses it for scrolling, `i` returns to the search and Esc closes the preview. Inspecting history leaves the worktree, index and branch alone. Use Lazygit for an intentional restore. For a large repository, start with file history and request the full rename scan when needed.
+
+Signs and underlines mark diagnostics. Move to the issue and pause after `Space c` to see the code menu. Press `a` to preview a fix, then Enter to apply or Esc to cancel. If no server provides actions for this file, the shortcut explains why. Fzf-lua uses Delta for previews when installed and its built-in diff otherwise. On Neovim 0.13, update fzf-lua if a preview stalls at “Loading”.
 
 In a split, the colored mode label identifies the active pane. Lualine shows the filename, Git branch, changes, diagnostics, language servers and position as space allows. Noice displays the command line and Blink supplies completions.
 
 For Python, install `pyright` and `ruff`. Pyright provides type information. Ruff handles linting and formatting.
 
 For JS and TS, `:TsrsInfo` reports the active binary and workspace. ESLint handles lint diagnostics. Conform prefers prettierd, then Prettier. Check `:ConformInfo` to see which formatter is available. Dashboard `x` opens the startup profile.
+
+## Checks
+
+With the plugins installed and this configuration active, run `nvim --headless -n -i NONE -c 'luafile tests/git_history.lua'` from this directory. It checks the history mappings against a temporary repository with a rename, staged changes and local edits. The [tsrs smoke test](tsrs.nvim/README.md) exercises the TypeScript commands.

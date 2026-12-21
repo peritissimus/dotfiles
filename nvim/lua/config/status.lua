@@ -23,6 +23,10 @@ local function label(filename)
     local cwd = vim.fn.fnamemodify(term.cwd or vim.fn.getcwd(), ":~:.")
     return (" " .. vim.fn.fnamemodify(vim.o.shell, ":t") .. "  ·  " .. cwd):gsub("%%", "%%%%")
   end
+  if vim.bo.filetype == "gitsigns-blame" then return " 󰊢 Blame  ·  q close" end
+  if vim.b.git_revision then
+    return (" 󰊢 " .. vim.b.git_revision .. (vim.bo.modified and " ●" or "")):gsub("%%", "%%%%")
+  end
   if not regular() then return vim.bo.filetype == "checkhealth" and " Health" or " " .. vim.bo.filetype end
   return vim.bo.filetype == "" and " " .. filename or filename
 end

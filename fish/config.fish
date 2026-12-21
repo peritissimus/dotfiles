@@ -171,7 +171,6 @@ alias tf="terraform"
 alias mux="tmuxinator"
 alias tt="tmux a -t"
 alias ts="tmux new -s"
-alias c2p="code2prompt"
 alias yz='yazi'
 
 ## Dotfiles scripts (available via PATH, aliases for convenience/shorter names)
@@ -261,18 +260,6 @@ end
 
 # opencode
 fish_add_path $HOME/.opencode/bin
-
-
-
-set -l acord_cli "CLAUDE_CODE_TMUX_TOOLS=1 CLAUDE_CODE_MEM0=1 command acord --permission-mode bypassPermissions"
-# `acord` itself resolves to ~/.local/bin/acord.
-alias kairos="CLAUDE_CODE_KAIROS_ACTIVE=1 SLACK_CHANNEL_MODE=1 LLM_PROVIDER=openai OPENAI_MODEL=gpt-5.4 $acord_cli"
-alias acord-llama="LLM_PROVIDER=groq $acord_cli"
-alias kairos-llama="CLAUDE_CODE_KAIROS_ACTIVE=1 SLACK_CHANNEL_MODE=1 LLM_PROVIDER=groq $acord_cli"
-alias acord-gemini="LLM_PROVIDER=gemini OPENAI_MODEL=gemini-3.1-pro-preview $acord_cli"
-alias kairos-gemini="CLAUDE_CODE_KAIROS_ACTIVE=1 SLACK_CHANNEL_MODE=1 LLM_PROVIDER=gemini OPENAI_MODEL=gemini-3.1-pro-preview $acord_cli"
-alias acord-local="ACORD_USE_LITELLM=0 LLM_PROVIDER=ollama OPENAI_MODEL=gemma4 $acord_cli"
-alias kairos-local="ACORD_USE_LITELLM=0 CLAUDE_CODE_KAIROS_ACTIVE=1 SLACK_CHANNEL_MODE=1 LLM_PROVIDER=ollama OPENAI_MODEL=gemma4 $acord_cli"
 
 # Added by OrbStack: command-line tools and integration
 # This won't be added again if you remove it.

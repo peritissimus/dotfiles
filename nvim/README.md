@@ -50,6 +50,20 @@ For Python, install `pyright` and `ruff`. Pyright provides type information. Ruf
 
 For JS and TS, `:TsrsInfo` reports the active binary and workspace. ESLint handles lint diagnostics. Conform prefers prettierd, then Prettier. Check `:ConformInfo` to see which formatter is available. Dashboard `x` opens the startup profile.
 
+## Measuring the migration
+
+I asked Codex to use my editor the way I do. In Rex it pressed `Space f f`, found the same service in a large TypeScript repo, opened it and pressed `K`. It checked the return type in the hover, followed `gd` to the implementation and used `Ctrl-o` to get back.
+
+| Median time from pressing Enter | LazyVim + tsserver | LazyVim + tsrs | Standalone + tsrs |
+| --- | ---: | ---: | ---: |
+| File displayed | 118 ms | 100 ms | 25 ms |
+| First diagnostics | 6.97 s | 473 ms | 410 ms |
+| First hover | 7.10 s | 533 ms | 463 ms |
+
+Most of the wait disappeared when I switched language servers. The standalone config cut the time to open a file. I also went from 51 to 37 plugin entries. An audit found all 577 original mode and key combinations still mapped. I tested navigation, code actions and Git history separately because a mapping can exist and still do the wrong thing.
+
+These are local measurements on an Apple M4 with Neovim 0.11.3. I used five fresh editor processes for each LazyVim setup and ten for the standalone setup at `2a54752`, keeping OS file caches intact. File timing ends at `BufWinEnter`. The original hover timing ends when Noice opens its window, and the tsrs timings end when the signature reaches the floating buffer. The intervals overlap and exclude typing the filename.
+
 ## Checks
 
 With the plugins installed and this configuration active, run `nvim --headless -n -i NONE -c 'luafile tests/git_history.lua'` from this directory. It checks the history mappings against a temporary repository with a rename, staged changes and local edits. The [tsrs smoke test](tsrs.nvim/README.md) exercises the TypeScript commands.

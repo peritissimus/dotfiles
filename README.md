@@ -7,7 +7,7 @@ My personal dotfiles for setting up a development environment on macOS and Linux
 ## Features
 
 - **Terminal** — Rex with Fish on macOS, with Ghostty as the fallback
-- **Editor**: Neovim setup with LSP support and modern plugins
+- **Editor** — [Standalone Neovim](nvim/README.md) with a [local tsrs plugin](nvim/tsrs.nvim/README.md) for TypeScript and JavaScript
 - **Multiplexer**: Tmux configuration with Tmuxinator profiles
 - **Window Management** — AeroSpace for macOS, i3 for Linux
 - **Productivity**: Raycast scripts and custom utilities
@@ -75,11 +75,12 @@ On a new Mac, quit Rex and run [`./rex/macos/preferences.sh`](rex/macos/preferen
 For agent integration, run `rex skill setup --session-naming=false` after installing your agents. Check the generated skills and hooks with `rex skill status`.
 
 ### Editor (Neovim)
-- Modern Neovim configuration in Lua
-- LSP support for various languages
-- Treesitter for better syntax highlighting
-- Lazy.nvim for plugin management
-- Custom keybindings and settings
+
+I moved from LazyVim to a [Lua config](nvim/init.lua) that uses lazy.nvim to load plugins. For TypeScript and JavaScript, my [local plugin](nvim/tsrs.nvim/README.md) connects Neovim's built-in LSP client directly to `tsrs`. Install `tsrs` in your project or on `PATH`.
+
+Start with `Space f f` to open a file, `K` for hover, `gd` to jump to a definition and `Ctrl-o` to return. Use `Space c a` for code actions and `Space g h b` for line blame.
+
+[Setup and shortcuts](nvim/README.md) · [What changed and how I measured it](nvim/README.md#measuring-the-migration)
 
 ### Window Management
 - **macOS** — Setup installs [AeroSpace](https://nikitabobko.github.io/AeroSpace/guide) and links [aerospace.toml](aerospace/aerospace.toml). Allow AeroSpace in System Settings → Privacy & Security → Accessibility when prompted. Alt+1 through Alt+8 select workspaces. In Rex, use Ctrl+A then 1–9 to select a tab.

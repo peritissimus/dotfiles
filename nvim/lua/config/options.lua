@@ -11,7 +11,6 @@ opt.title = true
 opt.termguicolors = true
 opt.number = true
 opt.cursorline = true
-opt.cursorlineopt = "number"
 opt.fillchars:append({ eob = " " })
 opt.relativenumber = true
 opt.signcolumn = "yes"

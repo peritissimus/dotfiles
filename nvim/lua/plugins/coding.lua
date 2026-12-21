@@ -6,8 +6,19 @@ return {
     dependencies = { "rafamadriz/friendly-snippets" },
     opts = {
       keymap = { preset = "enter", ["<C-y>"] = { "select_and_accept" } },
-      completion = { documentation = { auto_show = true, auto_show_delay_ms = 200 } },
-      signature = { enabled = true },
+      completion = {
+        menu = {
+          border = "rounded",
+          max_height = 8,
+          cmdline_position = function()
+            -- Leave the bottom border of Noice's command window visible.
+            local pos = vim.g.ui_cmdline_pos
+            return pos and { pos[1], pos[2] - 1 } or { vim.o.lines - 1, 0 }
+          end,
+        },
+        documentation = { auto_show = true, auto_show_delay_ms = 200, window = { border = "rounded" } },
+      },
+      signature = { enabled = true, window = { border = "rounded" } },
       cmdline = {
         keymap = { preset = "cmdline", ["<Right>"] = false, ["<Left>"] = false },
         completion = {

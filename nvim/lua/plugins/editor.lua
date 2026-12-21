@@ -6,6 +6,19 @@ local function toggle_root(_, opts)
   opts.__call_fn(next_opts)
 end
 
+local function select_layout(opts, items)
+  if opts.kind ~= "codeaction" then return {} end
+  return {
+    prompt = "❯ ",
+    winopts = {
+      width = math.min(92, math.floor(vim.o.columns * 0.92)),
+      height = math.min(16 + #items, 24, vim.o.lines - 1),
+      row = 0.40,
+      preview = { layout = "vertical", vertical = "down:64%", border = "border-top", wrap = true },
+    },
+  }
+end
+
 return {
   {
     "kristijanhusak/vim-dadbod-ui",
@@ -60,7 +73,7 @@ return {
       local select = vim.ui.select
       vim.ui.select = function(...)
         vim.ui.select = select
-        require("fzf-lua").register_ui_select()
+        require("fzf-lua").register_ui_select(select_layout)
         return vim.ui.select(...)
       end
     end,
@@ -72,6 +85,17 @@ return {
       "default-title",
       fzf_colors = true,
       files = { cwd_prompt = false },
+      lsp = {
+        code_actions = vim.fn.executable("delta") == 1
+            and {
+              previewer = "codeaction_native",
+              -- Delta expects a Git diff header to collapse the two identical paths.
+              preview_pager = [[sed 's/^diff --code-actions /diff --git /' | delta --no-gitconfig --dark]]
+                .. " --width=$COLUMNS --file-decoration-style=none --hunk-header-style=omit"
+                .. " --line-numbers --keep-plus-minus-markers",
+            }
+          or {},
+      },
       winopts = function()
         if vim.o.columns < 110 then return { width = 0.92, height = 0.86 } end
         return {}

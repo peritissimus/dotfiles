@@ -1,75 +1,81 @@
-local M = {}
-local modes = {
-  n = { "NORMAL", "Normal" },
-  i = { "INSERT", "Insert" },
-  c = { "COMMAND", "Command" },
-  v = { "VISUAL", "Visual" },
-  V = { "V-LINE", "Visual" },
-  ["\22"] = { "V-BLOCK", "Visual" },
-  R = { "REPLACE", "Command" },
-  t = { "TERMINAL", "Insert" },
-  s = { "SELECT", "Visual" },
-}
+local function width() return vim.api.nvim_win_get_width(0) end
+local function wide() return width() >= 110 end
+local function regular() return vim.bo.buftype == "" end
 
-local function badge(width)
-  local mode = vim.api.nvim_get_mode().mode
-  local label = modes[mode] or modes[mode:sub(1, 1)] or modes.n
-  local text = width < 56 and label[1]:sub(1, 1) or label[1]
-  return "%#Mode" .. label[2] .. "# " .. text .. " %*"
+local function branch()
+  local head = vim.b.gitsigns_head or ""
+  if vim.fn.strdisplaywidth(head) > 24 then head = vim.fn.strcharpart(head, 0, 22) .. "…" end
+  return (head:gsub("%%", "%%%%"))
 end
 
-local function file(width, active)
-  local name = vim.api.nvim_buf_get_name(0)
+local function directory()
+  if not wide() or not regular() then return "" end
+  local path = vim.fn.expand("%:~:.")
+  local dir = path:match("^(.+)/")
+  if not dir then return "" end
+  if path:match("^[/~]") or vim.fn.strdisplaywidth(path) > width() - 88 then dir = vim.fn.fnamemodify(dir, ":t") end
+  return dir:gsub("%%", "%%%%") .. "/"
+end
+
+local function label(filename)
   if vim.bo.buftype == "terminal" then
     local term = vim.b.snacks_terminal or {}
     local cwd = vim.fn.fnamemodify(term.cwd or vim.fn.getcwd(), ":~:.")
-    return (vim.fn.fnamemodify(vim.o.shell, ":t") .. "  ·  " .. cwd):gsub("%%", "%%%%")
+    return (" " .. vim.fn.fnamemodify(vim.o.shell, ":t") .. "  ·  " .. cwd):gsub("%%", "%%%%")
   end
-  if vim.bo.filetype == "qf" then return "Quickfix" end
-  if vim.bo.filetype:match("^snacks_") then return "" end
-  if vim.bo.filetype == "checkhealth" then return "Health" end
-  if name == "" then return vim.bo.buftype == "" and "Untitled" or vim.bo.filetype end
-  if active and width >= 112 and vim.fn.strdisplaywidth(vim.fn.fnamemodify(name, ":~:.")) < width - 64 then
-    return "%f%m%r"
-  end
-  return "%t%m%r"
+  if not regular() then return vim.bo.filetype == "checkhealth" and " Health" or " " .. vim.bo.filetype end
+  return vim.bo.filetype == "" and " " .. filename or filename
 end
 
-function M.render()
-  local width = vim.api.nvim_win_get_width(0)
-  local active = tonumber(vim.g.actual_curwin) == vim.api.nvim_get_current_win()
-  local name = file(width, active)
-  if not active then return " %<" .. name .. " " end
-  local left = badge(width) .. " "
-  if vim.bo.buftype ~= "" then return left .. name end
-  if width >= 90 and (vim.b.gitsigns_head or "") ~= "" then left = left .. " %{b:gitsigns_head}  " end
-  local right = width >= 48 and "  %l:%v " or ""
-  if width >= 68 and (vim.b.servers or "") ~= "" then right = "  %{b:servers}" .. right end
-  return left .. "%<" .. name .. "%=" .. (vim.b.issues or "") .. right
+local function changes()
+  local git = vim.b.gitsigns_status_dict
+  if git then return { added = git.added, modified = git.changed, removed = git.removed } end
 end
 
-function M.setup()
-  vim.api.nvim_create_autocmd("DiagnosticChanged", {
-    callback = function(e)
-      local count = vim.diagnostic.count(e.buf)
-      local errors, warnings = count[1] or 0, count[2] or 0
-      vim.b[e.buf].issues = (errors > 0 and " %#DiagnosticError# " .. errors .. "%*" or "")
-        .. (warnings > 0 and " %#DiagnosticWarn# " .. warnings .. "%*" or "")
-    end,
-  })
-  vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
-    callback = vim.schedule_wrap(function(e)
-      if not vim.api.nvim_buf_is_valid(e.buf) then return end
-      local names = {}
-      for _, client in ipairs(vim.lsp.get_clients({ bufnr = e.buf })) do
-        names[#names + 1] = client.name
-      end
-      table.sort(names)
-      vim.b[e.buf].servers = table.concat(names, " · ")
-      vim.cmd.redrawstatus()
-    end),
-  })
-  vim.opt.statusline = "%{%v:lua.require'config.status'.render()%}"
-end
+local file = {
+  "filename",
+  fmt = label,
+  padding = { left = 0, right = 1 },
+  color = { gui = "bold" },
+  symbols = { modified = "●", readonly = "", unnamed = "Untitled" },
+}
 
-return M
+return {
+  options = {
+    theme = "tokyonight",
+    globalstatus = false,
+    ignore_focus = { "snacks_layout_box", "snacks_picker_list", "snacks_picker_input", "snacks_picker_preview" },
+    disabled_filetypes = { statusline = { "snacks_dashboard", "snacks_layout_box", "snacks_picker_list" } },
+  },
+  sections = {
+    lualine_a = { { "mode", fmt = function(text) return width() < 56 and text:sub(1, 1) or text end } },
+    lualine_b = {
+      { branch, icon = "", cond = function() return width() >= 92 end },
+    },
+    lualine_c = {
+      { "filetype", icon_only = true, separator = "", padding = { left = 1, right = 0 }, cond = regular },
+      { directory, color = "StatusLineNC", separator = "", padding = 0 },
+      file,
+    },
+    lualine_x = {
+      { "diff", source = changes, symbols = { added = " ", modified = " ", removed = " " }, cond = wide },
+      { "diagnostics", symbols = { error = " ", warn = " ", info = " ", hint = "󰌵 " } },
+      { "lsp_status", symbols = { done = "", separator = " · " }, cond = function() return width() >= 70 end },
+    },
+    lualine_y = {
+      {
+        "progress",
+        separator = " ",
+        padding = { left = 1, right = 0 },
+        cond = function() return wide() and regular() end,
+      },
+      { "location", cond = function() return width() >= 48 and regular() end },
+    },
+    lualine_z = { { function() return " " .. os.date("%R") end, cond = wide } },
+  },
+  inactive_sections = {
+    lualine_c = { { "filename", fmt = label, color = "StatusLineNC", padding = { left = 1, right = 0 } } },
+    lualine_x = {},
+  },
+  extensions = { "lazy", "fzf", "quickfix", "trouble" },
+}

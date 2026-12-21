@@ -1,3 +1,11 @@
+local logo = [[
+██████╗ ███████╗██████╗ ██╗████████╗██╗███████╗███████╗██╗███╗   ███╗██╗   ██╗███████╗
+██╔══██╗██╔════╝██╔══██╗██║╚══██╔══╝██║██╔════╝██╔════╝██║████╗ ████║██║   ██║██╔════╝
+██████╔╝█████╗  ██████╔╝██║   ██║   ██║███████╗███████╗██║██╔████╔██║██║   ██║███████╗
+██╔═══╝ ██╔══╝  ██╔══██╗██║   ██║   ██║╚════██║╚════██║██║██║╚██╔╝██║██║   ██║╚════██║
+██║     ███████╗██║  ██║██║   ██║   ██║███████║███████║██║██║ ╚═╝ ██║╚██████╔╝███████║
+╚═╝     ╚══════╝╚═╝  ╚═╝╚═╝   ╚═╝   ╚═╝╚══════╝╚══════╝╚═╝╚═╝     ╚═╝ ╚═════╝ ╚══════╝]]
+
 -- Skip Snacks' extra git log --follow pass. Show the picker while Git
 -- computes the file or line history so slow queries can be cancelled.
 local function git_log_finder(extra_args)
@@ -45,12 +53,15 @@ return {
     lazy = false,
     priority = 900,
     opts = {
-      styles = { dashboard = { wo = { scrolloff = 0 } } },
+      styles = {
+        dashboard = { wo = { scrolloff = 0 } },
+        notification = { wo = { wrap = true, linebreak = false, breakindent = false } },
+      },
       bigfile = { enabled = true },
       explorer = { enabled = true },
       indent = { enabled = true, animate = { enabled = false } },
       input = { enabled = true },
-      notifier = { enabled = true, timeout = 2500 },
+      notifier = { enabled = true, timeout = 2500, width = { min = 32, max = 0.62 } },
       scope = { enabled = true },
       words = { enabled = true },
       picker = {
@@ -70,9 +81,14 @@ return {
         enabled = true,
         sections = function(dashboard)
           local size = dashboard:size()
-          dashboard.opts.width = math.min(36, math.max(18, size.width - 4))
+          local roomy = size.width >= 92 and size.height >= 32
+          dashboard.opts.width = math.min(roomy and 48 or 36, math.max(18, size.width - 4))
           return {
-            { header = "P E R I T I S S I M U S", padding = 1, enabled = size.height >= 14 and size.width >= 26 },
+            {
+              header = roomy and logo or "P E R I T I S S I M U S",
+              padding = roomy and 2 or 1,
+              enabled = size.height >= 14 and size.width >= 26,
+            },
             { section = "keys", gap = size.height >= 29 and 1 or nil },
           }
         end,
@@ -101,21 +117,48 @@ return {
         },
       },
     },
-    config = function(_, opts)
-      require("snacks").setup(opts)
-      require("config.status").setup()
+  },
+  {
+    "nvim-lualine/lualine.nvim",
+    event = "VeryLazy",
+    config = function()
+      -- Snacks hides the status line until the dashboard closes.
+      local laststatus = vim.o.laststatus
+      require("lualine").setup(require("config.status"))
+      vim.o.laststatus = laststatus
     end,
+  },
+  {
+    "folke/noice.nvim",
+    dependencies = { "MunifTanjim/nui.nvim" },
+    event = "VeryLazy",
+    opts = {
+      -- Only the command line. Snacks, Blink and native LSP own the other popups.
+      presets = { bottom_search = true },
+      views = { cmdline_popup = { position = { row = "20%", col = "50%" }, size = { min_width = 30 } } },
+      messages = { enabled = false },
+      notify = { enabled = false },
+      popupmenu = { enabled = false },
+      lsp = {
+        progress = { enabled = false },
+        hover = { enabled = false },
+        signature = { enabled = false },
+        message = { enabled = false },
+      },
+    },
   },
   {
     "folke/which-key.nvim",
     event = "VeryLazy",
     opts = {
       preset = "helix",
+      sort = { "order", "group", "alphanum", "mod" },
       win = { width = { min = 38, max = 60 } },
       delay = 220,
       spec = {
         { "<leader>b", group = "buffers" },
         { "<leader>c", group = "code" },
+        { "<leader>ca", mode = { "n", "x" }, icon = { icon = "󰌵", color = "yellow" } },
         { "<leader>d", group = "debug" },
         { "<leader>dp", group = "profiler" },
         { "<leader>f", group = "files" },
@@ -146,6 +189,7 @@ return {
     opts = {
       options = {
         mode = "tabs",
+        max_name_length = 32,
         auto_toggle_bufferline = false, -- Let Neovim hide the bar with a single tab.
         show_buffer_close_icons = false,
         show_close_icon = false,

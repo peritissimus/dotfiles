@@ -100,6 +100,21 @@ leader("K", "<cmd>norm! K<cr>", "Keywordprg")
 leader("cm", "<cmd>Mason<cr>", "Mason")
 leader("cl", "<cmd>silent checkhealth vim.lsp<cr>", "LSP Info")
 leader("cd", vim.diagnostic.open_float, "Line Diagnostics")
+
+local function code_action(opts)
+  if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/codeAction" }) == 0 then
+    local ft = vim.bo.filetype ~= "" and vim.bo.filetype or "this buffer"
+    return vim.notify(
+      "No provider attached for " .. ft .. ".\nSpace c l  ·  Check language servers",
+      vim.log.levels.INFO,
+      { title = "Code Actions" }
+    )
+  end
+  vim.lsp.buf.code_action(opts)
+end
+map("<leader>ca", code_action, "Code Action", { "n", "x" })
+leader("cA", function() code_action({ context = { only = { "source" }, diagnostics = {} } }) end, "Source Action")
+
 leader("xl", "<cmd>lopen<cr>", "Location List")
 leader("xq", "<cmd>copen<cr>", "Quickfix List")
 

@@ -43,14 +43,6 @@ local function attach(event)
     map("gK", signature, "Signature Help")
     map("<C-k>", signature, "Signature Help", "i")
   end
-  if supports("codeAction") then
-    map("<leader>ca", buf.code_action, "Code Action", { "n", "x" })
-    map(
-      "<leader>cA",
-      function() buf.code_action({ context = { only = { "source" }, diagnostics = {} } }) end,
-      "Source Action"
-    )
-  end
   if supports("codeLens") then
     map("<leader>cc", lsp.codelens.run, "Run Codelens", { "n", "x" })
     map("<leader>cC", lsp.codelens.refresh, "Refresh Codelens")

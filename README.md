@@ -30,7 +30,7 @@ With Rex, Fish, Neovim, Python 3, jq, eza and a Nerd Font installed, run this fr
 ./rex/workspace
 ```
 
-Select **Dotfiles → Workspace** in Rex. Neovim opens the plugin source on the left. The right pane runs a private Fish shell with a short prompt and a [sunset](rex/sky.py) drawn with terminal characters. The scene fits the pane when it opens. Run `scene` to redraw it later. Running the [launcher](rex/workspace) again leaves the existing session alone.
+Select **Dotfiles → Workspace** in Rex. Neovim opens the plugin source on the left. The right pane runs a private Fish shell with a short prompt and a [sunset](rex/sky.py) drawn with terminal characters. The scene fits the pane when it opens. Run `scene` to redraw it later. The [launcher](rex/workspace) leaves existing sessions alone. If you’ve closed a pane or started other work there, `./rex/workspace Preview` creates a fresh layout in a separate session.
 
 My regular shell uses [Starship](starship/starship.toml). [Fish](fish/config.fish) maps `ls`, `ll`, `la` and `tree` to [eza](eza/theme.yml), `find` to fd and `cat` to bat. I use `command cat` when I just want the bytes.
 

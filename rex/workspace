@@ -51,11 +51,14 @@ for tool in rex jq nvim fish python3 eza
     end
 end
 set -l sessions (rex session ls --json); or exit 1
-if not contains -- "$name" (printf '%s\n' $sessions | jq -r '.sessions[].label')
-    set -l ids (rex new "$name" --window Workspace -c "$root" --json -- \
-        nvim -i NONE nvim/tsrs.nvim/lua/tsrs/init.lua | jq -er '.session_id, .initial_windows[0].block_ids[0]')
-    test (count $ids) = 2; or exit 1
-    rex split -s "$ids[1]" -b "$ids[2]" -c "$root" --split right --ratio 38 --label Shell --focus=false -- \
-        fish -i --private -C 'source rex/workspace --scene' >/dev/null; or exit 1
+if contains -- "$name" (printf '%s\n' $sessions | jq -r '.sessions[].label')
+    echo "Rex session $name already exists. Use a new name for a fresh layout."
+    exit 0
 end
+
+set -l ids (rex new "$name" --window Workspace -c "$root" --json -- \
+    nvim -i NONE nvim/tsrs.nvim/lua/tsrs/init.lua | jq -er '.session_id, .initial_windows[0].block_ids[0]')
+test (count $ids) = 2; or exit 1
+rex split -s "$ids[1]" -b "$ids[2]" -c "$root" --split right --ratio 38 --label Shell --focus=false -- \
+    fish -i --private -C 'source rex/workspace --scene' >/dev/null; or exit 1
 echo "In Rex, select $name → Workspace. Run scene in the right pane to redraw."

@@ -13,8 +13,27 @@ rex.bind("repeat/enter", "client.mode.exit")
 rex.bind("repeat/escape", "client.mode.exit")
 rex.bind("repeat/m", "pane.zoom")
 
+-- These programs move between their own splits, so they receive Ctrl+H/J/K/L.
+local navigators = {
+  nvim = true, vim = true, vi = true, view = true, vimdiff = true, nvimdiff = true,
+  tmux = true,
+}
+
+local function focus_unless_navigator(direction)
+  return function()
+    local process = rex.block.call("com.superlogical.terminal", "process", {})
+    local foreground = process and process.foreground
+    if foreground and navigators[foreground.name] then
+      return false
+    end
+    rex.session.focus_direction{ direction = direction, wrap = true }
+    return true
+  end
+end
+
 local directions = { h = "left", j = "down", k = "up", l = "right" }
 for key, direction in pairs(directions) do
+  rex.bind("ctrl+" .. key, focus_unless_navigator(direction))
   rex.bind("ctrl+a>" .. key, "pane.focus", { direction = direction })
   local resize = { amount = 10, direction = direction }
   rex.bind("ctrl+a>shift+" .. key, "pane.resize", resize)

@@ -93,10 +93,13 @@ return {
   -- Navigator.nvim for seamless navigation between nvim and terminal multiplexer
   {
     "numToStr/Navigator.nvim",
-    opts = {
-      auto_save = "current",
-      disable_on_zoom = true,
-    },
+    opts = function()
+      return {
+        auto_save = "current",
+        disable_on_zoom = true,
+        mux = require("config.rex_mux").detect() or "auto",
+      }
+    end,
     keys = {
       { "<C-h>", "<CMD>NavigatorLeft<CR>", mode = { "n", "t" }, desc = "Navigator Left" },
       { "<C-j>", "<CMD>NavigatorDown<CR>", mode = { "n", "t" }, desc = "Navigator Down" },

@@ -51,6 +51,7 @@ My regular shell uses [Starship](starship/starship.toml). The file listings, pre
 | AeroSpace | `Alt+Enter` · `Alt+1…8` | Open Rex, falling back to [Ghostty](ghostty/config) · switch workspaces |
 | Rex | `Ctrl+A` then `1…9` | Switch tabs |
 | Rex | `Ctrl+A` then `\|` or `-` | Split right or down |
+| Rex + Neovim | `Ctrl+H/J/K/L` | Move between panes and Neovim splits |
 | Rex | `Ctrl+A` then `h j k l` · `m` | Focus a pane · zoom the pane |
 | Neovim | `Space f f` · `Space s g` | Find a file · search text |
 | Neovim | `K` · `gd` · `Ctrl-o` | Hover · go to definition · go back |

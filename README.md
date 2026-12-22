@@ -4,17 +4,17 @@ I work in [Neovim](nvim/README.md) and [Fish](fish/config.fish) inside [Rex](rex
 
 ![Two Rex panes. Neovim shows the TypeScript plugin on the left. A Fish prompt and the plugin’s file tree sit below a pixel sunset on the right.](assets/setup-screenshot.png)
 
-*Captured from two live Rex panes. [Open the same workspace](#open-the-workspace) · [Keyboard shortcuts](#keys-i-use-every-day) · [Set up a Mac](#set-up-a-mac)*
+_Captured from two live Rex panes. [Open the same workspace](#open-the-workspace) · [Keyboard shortcuts](#keys-i-use-every-day) · [Set up a Mac](#set-up-a-mac)_
 
 ## What I changed with Codex
 
 I wanted to know how long I waited between picking a TypeScript file and getting a useful answer from the editor. I had Codex drive Rex with my usual keys, open the same file, request a hover and check the signature. Then I changed one thing at a time.
 
 | Median after pressing Enter in the file picker | LazyVim + tsserver | LazyVim + tsrs | My config + tsrs |
-| --- | ---: | ---: | ---: |
-| File opens | 118 ms | 100 ms | **25 ms** |
-| First diagnostics | 6.97 s | 473 ms | **410 ms** |
-| First hover | 7.10 s | 533 ms | **463 ms** |
+| ---------------------------------------------- | -----------------: | -------------: | ---------------: |
+| File opens                                     |             118 ms |         100 ms |        **25 ms** |
+| First diagnostics                              |             6.97 s |         473 ms |       **410 ms** |
+| First hover                                    |             7.10 s |         533 ms |       **463 ms** |
 
 Switching language servers saved most of the wait. Replacing LazyVim with [my own config](nvim/init.lua) cut the time to open the file. I kept lazy.nvim for loading plugins and went from 51 plugin entries to 37.
 
@@ -36,29 +36,30 @@ Select **Dotfiles → Workspace** in Rex. Neovim opens the plugin source on the 
 
 My regular shell uses [Starship](starship/starship.toml). The file listings, previews, workspace prompt and sunset use the [terminal palette](docs/colorscheme-guide.md).
 
-| Command | What I use it for |
-| --- | --- |
-| `ls` · `ll` · `la` · `tree` | [lez](https://github.com/fxrdhan/lez) lists files with the same flags I used in eza. [Fish](fish/config.fish) falls back to eza if lez is missing. |
-| `dog file.ts` | Quick syntax preview with [Dog](https://sh.dog/). Press `q` to close the pager. |
-| `cat file.ts` · `cat -r 10:30 file.ts` | bat shows Git changes and line ranges. `command cat` prints the original bytes. |
-| `sjq '.tables \| length' schema.json` | [sjq](https://simdjson.github.io/sjq/) checks the whole JSON document with `--no-od` in interactive Fish. Scripts still use jq. |
-| `find name` · `rg text` | fd finds files and ripgrep searches their contents. Neovim uses both. |
+| Command                                | What I use it for                                                                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ls` · `ll` · `la` · `tree`            | [lez](https://github.com/fxrdhan/lez) lists files with the same flags I used in eza. [Fish](fish/config.fish) falls back to eza if lez is missing. |
+| `dog file.ts`                          | Quick syntax preview with [Dog](https://sh.dog/). Press `q` to close the pager.                                                                    |
+| `cat file.ts` · `cat -r 10:30 file.ts` | bat shows Git changes and line ranges. `command cat` prints the original bytes.                                                                    |
+| `sjq '.tables \| length' schema.json`  | [sjq](https://simdjson.github.io/sjq/) checks the whole JSON document with `--no-od` in interactive Fish. Scripts still use jq.                    |
+| `find name` · `rg text`                | fd finds files and ripgrep searches their contents. Neovim uses both.                                                                              |
 
 ## Keys I use every day
 
-| Where | Keys | Action |
-| --- | --- | --- |
-| AeroSpace | `Alt+Enter` · `Alt+1…8` | Open Rex, falling back to [Ghostty](ghostty/config) · switch workspaces |
-| Rex | `Ctrl+A` then `1…9` | Switch tabs |
-| Rex | `Ctrl+A` then `\|` or `-` | Split right or down |
-| Rex + Neovim | `Ctrl+H/J/K/L` | Move between panes and Neovim splits |
-| Rex | `Ctrl+A` then `h j k l` · `m` | Focus a pane · zoom the pane |
-| Neovim | `Space f f` · `Space s g` | Find a file · search text |
-| Neovim | `K` · `gd` · `Ctrl-o` | Hover · go to definition · go back |
-| Neovim | `Space c a` · `Space c A` | Code actions for the cursor or selection · file-wide source actions |
-| Neovim | `Space g h b` · `Space g h B` | Blame the line · annotate the file |
-| Neovim | `Space g f` · `Space g F` | File history · follow renames |
-| Neovim | `Ctrl-/` | Toggle the project terminal |
+| Where        | Keys                          | Action                                                                  |
+| ------------ | ----------------------------- | ----------------------------------------------------------------------- |
+| AeroSpace    | `Alt+Enter` · `Alt+1…8`       | Open Rex, falling back to [Ghostty](ghostty/config) · switch workspaces |
+| Rex          | `Ctrl+A` then `1…9`           | Switch tabs                                                             |
+| Rex          | `Ctrl+A` then `\|` or `-`     | Split right or down                                                     |
+| Rex + Neovim | `Ctrl+H/J/K/L`                | Move between panes and Neovim splits                                    |
+| Rex          | `Ctrl+A` then `h j k l` · `m` | Focus a pane · zoom the pane                                            |
+| Rex          | `Ctrl+A` then `y`             | Copy the pane ID                                                        |
+| Neovim       | `Space f f` · `Space s g`     | Find a file · search text                                               |
+| Neovim       | `K` · `gd` · `Ctrl-o`         | Hover · go to definition · go back                                      |
+| Neovim       | `Space c a` · `Space c A`     | Code actions for the cursor or selection · file-wide source actions     |
+| Neovim       | `Space g h b` · `Space g h B` | Blame the line · annotate the file                                      |
+| Neovim       | `Space g f` · `Space g F`     | File history · follow renames                                           |
+| Neovim       | `Ctrl-/`                      | Toggle the project terminal                                             |
 
 Uppercase letters in Neovim mean Shift. In Rex, press `Ctrl+A` then `Ctrl+R` to enter repeat mode. Use `Shift+H/J/K/L` to resize and Enter or Escape to finish. In Neovim, pause after `Space` for the menu or browse the [full shortcut list](nvim/README.md#daily-shortcuts).
 
@@ -84,8 +85,7 @@ For the same appearance, quit Rex and run [`./rex/macos/preferences.sh`](rex/mac
 
 **For Neovim**, follow the [editor setup](nvim/README.md). Install `tsrs` in your project or on `PATH`. Open a TypeScript file and run `:TsrsInfo` to check the binary and workspace.
 
-> [!WARNING]
-> [`./setup.sh`](setup.sh) is my machine bootstrap. It can remove existing config directories, including `~/.config/nvim` and `~/.claude`, before linking this checkout. It also replaces Fisher plugins, installs global packages and can change the login shell. Read it, back up your files and adapt the machine-specific paths and aliases first.
+> [!WARNING] > [`./setup.sh`](setup.sh) is my machine bootstrap. It can remove existing config directories, including `~/.config/nvim` and `~/.claude`, before linking this checkout. It also replaces Fisher plugins, installs global packages and can change the login shell. Read it, back up your files and adapt the machine-specific paths and aliases first.
 
 For everyday updates I use `git pull --ff-only`, restart Neovim and run `exec fish`. Linked files already point at this checkout.
 

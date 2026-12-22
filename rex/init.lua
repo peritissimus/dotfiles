@@ -5,6 +5,7 @@ rex.bind("ctrl+a>shift+\\", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>-", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>x", "pane.close")
 rex.bind("ctrl+a>m", "pane.zoom")
+rex.bind("ctrl+a>y", "pane.copy_id")
 
 -- Repeat mode keeps resize and zoom available until Enter or Escape.
 rex.mode("repeat", { exclusive = true })

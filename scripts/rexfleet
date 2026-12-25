@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# rexfleet: see and drive Rex sessions on every Mac in the tailnet.
+#
+# Each Mac's Rex server joins Tailscale as "<machine>-rex", so no ssh keys are
+# needed. The machine you run this on is reached through its local socket.
+#
+#   rexfleet hosts                              machines with a Rex server online
+#   rexfleet ls [HOST]                          sessions on one machine or all of them
+#   rexfleet panes HOST SESSION                 every pane: id, program, state, title, last line
+#   rexfleet read HOST SESSION PANE [LINES]     a pane's screen and scrollback (default: last 80 lines)
+#   rexfleet type HOST SESSION PANE TEXT        type TEXT at the pane's cursor; does not press Enter
+#   rexfleet key HOST SESSION PANE KEY...       press keys, e.g. enter, escape, ctrl+c, backspace
+#   rexfleet submit HOST SESSION PANE TEXT      type TEXT, then press Enter
+#
+# HOST is a machine name from `rexfleet hosts`. SESSION is a session label or
+# ID. PANE is a block ID or the short id that `panes` prints.
+set -euo pipefail
+
+die() { printf 'rexfleet: %s\n' "$*" >&2; exit 1; }
+
+tailscale_json() {
+  local ts
+  ts=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
+  [[ -x "$ts" ]] || die "tailscale CLI not found"
+  "$ts" status --json
+}
+
+local_name() { scutil --get LocalHostName 2>/dev/null || hostname -s; }
+
+# Prints "name<TAB>endpoint" for each online Rex server. The local one has endpoint "local".
+hosts() {
+  local me; me=$(local_name | tr '[:upper:]' '[:lower:]')
+  tailscale_json | jq -r --arg me "$me" '
+    .Peer[] | select(.Online and (.DNSName | test("-rex\\.")))
+    | (.DNSName | split(".")[0] | sub("-rex$"; "")) as $name
+    | "\($name)\t\(if $name == $me then "local" else "https://" + (.DNSName | rtrimstr(".")) end)"' | sort
+}
+
+# rexh HOST ARGS...: run rex against HOST.
+rexh() {
+  local host="$1"; shift
+  local ep
+  ep=$(hosts | awk -F'\t' -v h="$host" '$1 == h { print $2 }')
+  [[ -n "$ep" ]] || die "no online Rex host named '$host' (see: rexfleet hosts)"
+  if [[ "$ep" == local ]]; then rex --timeout 15s "$@"; else rex --timeout 15s -S "$ep" "$@"; fi
+}
+
+ls_host() {
+  local host="$1"
+  rexh "$host" ls --json | jq -r '.sessions[] | .session_id' | while read -r sid; do
+    rexh "$host" session inspect "$sid" --json |
+      jq -r --arg h "$host" '"\($h)\t\(.label)\t\(.windows | length) tabs\t\(.session_id)"'
+  done
+}
+
+cmd_ls() {
+  if [[ $# -ge 1 ]]; then ls_host "$1"; return; fi
+  hosts | cut -f1 | while read -r h; do ls_host "$h" || printf '%s\t(unreachable)\n' "$h"; done
+}
+
+cmd_panes() {
+  local host="$1" sess="$2"
+  rexh "$host" block ls -s "$sess" --json | jq -r '.blocks[] | select(.flavor | test("terminal")) | .block_id' |
+    while read -r b; do
+      local title state last
+      title=$(rexh "$host" block call -s "$sess" -b "$b" title 2>/dev/null | jq -r '.title // ""' || true)
+      state=$(rexh "$host" block call -s "$sess" -b "$b" program_status 2>/dev/null |
+        jq -r '[.records[]? | "\(.app // "?"):\(.state)"] | join(",")' || true)
+      last=$(rexh "$host" capture -s "$sess" -b "$b" --trim 2>/dev/null | grep -v '^[[:space:]]*$' | tail -1 | cut -c1-100 || true)
+      printf '%s\t%s\t%s\t%s\n' "${b: -6}" "${state:-shell}" "$title" "$last"
+    done
+}
+
+cmd_read() {
+  local host="$1" sess="$2" pane="$3" lines="${4:-80}"
+  rexh "$host" capture -s "$sess" -b "$pane" --trim --unwrap | tail -n "$lines"
+}
+
+cmd_type()   { rexh "$1" send -s "$2" -b "$3" "$4"; }
+cmd_key()    { local h="$1" s="$2" p="$3"; shift 3; for k in "$@"; do rexh "$h" send-key -s "$s" -b "$p" "$k"; done; }
+cmd_submit() { cmd_type "$@"; sleep 0.3; cmd_key "$1" "$2" "$3" enter; }
+
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-}" in
+  hosts)  hosts ;;
+  ls)     shift; cmd_ls "$@" ;;
+  panes)  [[ $# -eq 3 ]] || die "usage: rexfleet panes HOST SESSION"; shift; cmd_panes "$@" ;;
+  read)   [[ $# -ge 4 ]] || die "usage: rexfleet read HOST SESSION PANE [LINES]"; shift; cmd_read "$@" ;;
+  type)   [[ $# -eq 5 ]] || die "usage: rexfleet type HOST SESSION PANE TEXT"; shift; cmd_type "$@" ;;
+  key)    [[ $# -ge 5 ]] || die "usage: rexfleet key HOST SESSION PANE KEY..."; shift; cmd_key "$@" ;;
+  submit) [[ $# -eq 5 ]] || die "usage: rexfleet submit HOST SESSION PANE TEXT"; shift; cmd_submit "$@" ;;
+  ""|-h|--help|help) usage ;;
+  *) die "unknown command '$1' (try: rexfleet help)" ;;
+esac

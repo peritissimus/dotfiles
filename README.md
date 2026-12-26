@@ -97,9 +97,13 @@ For everyday updates I use `git pull --ff-only`, restart Neovim and run `exec fi
 <details>
 <summary>Using sys in a narrow pane or a pipe</summary>
 
-At 76 columns the CPU and memory lists fit side by side. Use `sys -n 10` for ten rows per list or `sys -n 0` to hide both. `NO_COLOR=1 sys` keeps the layout in monochrome. Redirecting output produces a plain report.
+Everything runs top to bottom, with one port or process per line. Use `sys -n 10` for ten rows per list or `sys -n 0` to hide both. `NO_COLOR=1 sys` keeps the layout in monochrome. Redirecting output produces a plain report.
 
-The network row can include addresses, Wi-Fi and VPN details. macOS may hide the network name. The ports row groups your TCP listeners by process and omits system services and dynamic ports from 49152 up. Highlighted ports listen beyond localhost. In plain output, look for `*:4000` or `localhost:5432`.
+Worker pools share one row, so `Python cut.py ×8 akar` is eight processes running in the `akar` repository. CPU and memory are totals, and memory shared between workers counts once for each. The PID belongs to the parent, or to the busiest process if the parent is a different program. Narrow panes leave out the repository.
+
+Colors follow the [terminal palette](docs/colorscheme-guide.md). Yellow and red mark readings that are getting close to a limit.
+
+The network row can include addresses, Wi-Fi and VPN details. macOS may hide the network name. The port list shows your TCP listeners and omits system services and dynamic ports from 49152 up. Ports marked `LAN` listen beyond localhost. In plain output, look for `*:4000` or `localhost:5432`.
 
 </details>
 

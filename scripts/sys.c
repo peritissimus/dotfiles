@@ -13,6 +13,7 @@
 #include <libproc.h>
 #include <limits.h>
 #include <locale.h>
+#include <math.h>
 #include <mach/mach.h>
 #include <net/if.h>
 #include <netdb.h>
@@ -26,6 +27,7 @@
 #include <sys/mount.h>
 #include <sys/param.h>
 #include <sys/proc_info.h>
+#include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -39,9 +41,9 @@ extern char **environ;
 #define MIB 1048576ULL
 
 static const char *strong = "", *reset = "", *ink = "", *body = "", *dim = "";
-static const char *accent = "", *track = "", *alert = "";
+static const char *accent = "", *track = "", *caution = "", *alert = "";
 static char warnings[1024];
-static size_t process_count;
+static size_t process_count, group_count;
 static bool dashboard;
 static int columns = INT_MAX, column, indent = 12;
 
@@ -54,16 +56,18 @@ static void display_init(void) {
     columns = MIN(columns, 116) - 2;
     indent = columns < 58 ? 8 : 12;
     if (getenv("NO_COLOR")) return;
-    const char *mode = getenv("COLORTERM");
-    bool rgb = mode && (!strcmp(mode, "truecolor") || !strcmp(mode, "24bit"));
-    strong = "\033[1m";
-    reset = "\033[0m";
-    ink    = rgb ? "\033[38;2;239;236;229m" : "\033[39m";
-    body   = rgb ? "\033[38;2;199;199;195m" : "\033[39m";
-    dim    = rgb ? "\033[38;2;147;148;151m" : "\033[37m";
-    accent = rgb ? "\033[38;2;220;193;149m" : "\033[33m";
-    track  = rgb ? "\033[38;2;71;72;74m" : "\033[90m";
-    alert  = rgb ? "\033[38;2;231;151;119m" : "\033[31m";
+    // Follow the terminal theme with one accent. Faint text is derived from the foreground,
+    // since the theme's own greys can be unreadable. Yellow and red mean a problem.
+    // Each color also clears bold and faint, so print strong after it.
+    strong  = "\033[1m";
+    reset   = "\033[0m";
+    ink     = "\033[22;39m";
+    body    = "\033[22;39m";
+    dim     = "\033[22;39;2m";
+    accent  = "\033[22;34m";
+    track   = "\033[22;39;2m";
+    caution = "\033[22;33m";
+    alert   = "\033[22;31m";
 }
 
 // Names and arguments come from other processes and may contain terminal control
@@ -89,12 +93,16 @@ static char *printable(char *text) {
     return text;
 }
 
+static const char *severity(double value, double high, double critical) {
+    return value >= critical ? alert : value >= high ? caution : body;
+}
+
 static void heading(const char *title) {
     if (!dashboard) printf("\n%s\n", title);
 }
 
 static void row(const char *name) {
-    printf("  %s%-*s%s ", accent, indent - 3, name, reset);
+    printf("  %s%-*s%s ", dim, indent - 3, name, reset);
     column = indent;
 }
 
@@ -129,31 +137,13 @@ static void padded(const char *text, int width) {
 
 static void warning(const char *format, ...) __attribute__((format(printf, 1, 2)));
 static void warning(const char *format, ...) {
-    static int used;
     char message[128];
     va_list args;
     va_start(args, format);
     vsnprintf(message, sizeof message, format, args);
     va_end(args);
-    int width = cells(message);
-    if (!*warnings) used = dashboard ? 5 : 2;
-    else {
-        bool wrap = used + 3 + width > columns;
-        strlcat(warnings, wrap ? "\n     " : " · ", sizeof warnings);
-        used = wrap ? 5 : used + 3;
-    }
-    // Only split a warning if even a fresh line cannot hold it.
-    char *rest = message, *word;
-    while ((word = strsep(&rest, " "))) {
-        int length = cells(word);
-        if (word != message) {
-            bool wrap = used + 1 + length > columns;
-            strlcat(warnings, wrap ? "\n     " : " ", sizeof warnings);
-            used = wrap ? 5 : used + 1;
-        }
-        strlcat(warnings, word, sizeof warnings);
-        used += length;
-    }
+    if (*warnings) strlcat(warnings, dashboard ? "\n" : " · ", sizeof warnings);
+    strlcat(warnings, message, sizeof warnings);
 }
 
 static void room(int gap, int width) {
@@ -185,9 +175,9 @@ static void plain_bar(int percent) {
     for (int i = 0; i < 20; ++i) fputs(i < (percent + 2) / 5 ? "█" : "░", stdout);
 }
 
-// Lay out complete readings together so a Mac without a battery uses all three columns.
+// Collect the readings first so every bar has the same width.
 typedef struct {
-    const char *name;
+    const char *name, *style;
     int pct;
     char value[80], detail[64];
 } Metric;
@@ -201,14 +191,16 @@ static void meter(const char *name, int pct, const char *value, const char *deta
     Metric *m = &metrics[metric_count++];
     m->name = name;
     m->pct = MAX(0, MIN(100, pct));
+    m->style = severity(pct, 90, 95);
+    if (!strcmp(name, "Battery")) m->style = pct < 10 ? alert : pct < 20 ? caution : body;
     strlcpy(m->value, value, sizeof m->value);
     strlcpy(m->detail, detail, sizeof m->detail);
 }
 
-static void draw_meter(int pct, int width) {
+static void draw_meter(int pct, int width, const char *style) {
     // Half-cell tips preserve the difference between low activity and zero.
     int half = (width * 2 * pct + 50) / 100;
-    fputs(accent, stdout);
+    fputs(style, stdout);
     for (int i = 0; i < half / 2; ++i) fputs("━", stdout);
     if (half % 2) fputs("╾", stdout);
     fputs(track, stdout);
@@ -216,40 +208,44 @@ static void draw_meter(int pct, int width) {
     fputs(reset, stdout);
 }
 
+static bool read_sysctl(const char *key, void *value, size_t size) {
+    return sysctlbyname(key, value, &size, NULL, 0) == 0;
+}
+
+static int read_int(const char *key) {
+    int value = 0;
+    return read_sysctl(key, &value, sizeof value) ? value : -1;
+}
+
 static void overview(void) {
-    int across = metric_count;
-    int gap = columns >= 78 ? 3 : 2;
-    if (across * 16 + (across - 1) * gap > columns - 2) across = columns >= 36 ? 2 : 1;
-    for (int start = 0; start < metric_count; start += across) {
-        int count = MIN(metric_count - start, across);
-        int available = columns - 2 - (count - 1) * gap;
-        putchar('\n');
-        for (int line = 0; line < 4; ++line) {
-            for (int i = 0; i < count; ++i) {
-                const Metric *m = &metrics[start + i];
-                int width = available / count + (i < available % count);
-                printf("%*s", i ? gap : 2, "");
-                if (line == 0) {
-                    fputs(ink, stdout);
-                    padded(m->name, width - 4);
-                    printf("%s%3d%%%s", strong, m->pct, reset);
-                } else if (line == 1) {
-                    draw_meter(m->pct, width);
-                } else {
-                    fputs(line == 2 ? body : dim, stdout);
-                    padded(line == 2 ? m->value : m->detail, width);
-                    fputs(reset, stdout);
-                }
-            }
-            putchar('\n');
-        }
+    int bar = MIN(24, columns - indent - 6), text = columns - indent - 6 - bar - 2, widest = 0;
+    for (int i = 0; i < metric_count; ++i) widest = MAX(widest, cells(metrics[i].value));
+    bool below = text < widest; // Too narrow to put the reading beside its bar.
+    putchar('\n');
+    for (int i = 0; i < metric_count; ++i) {
+        const Metric *m = &metrics[i];
+        bool narrow = indent < 12;
+        row(narrow && !strcmp(m->name, "Memory") ? "Mem" : narrow && !strcmp(m->name, "Battery") ? "Batt" : m->name);
+        printf("%s%3d%%%s  ", m->style, m->pct, reset);
+        draw_meter(m->pct, MAX(1, bar), m->style == body ? accent : m->style);
+        if (below) printf("\n%*s", indent, "");
+        else printf("  ");
+        int room = below ? columns - indent : text, used = cells(m->value);
+        fputs(body, stdout);
+        padded(m->value, MIN(used, room));
+        int start = below ? used : widest;
+        if (*m->detail && start + 3 + cells(m->detail) <= room)
+            printf("%s%*s%s", dim, start - used + 3, "", m->detail);
+        printf("%s\n", reset);
     }
     putchar('\n');
     if (has_load) {
+        int cores = MAX(1, read_int("hw.ncpu"));
         row("Load");
-        field(0, body, "1m %.2f", loads[0]);
-        field(3, body, "5m %.2f", loads[1]);
-        field(3, body, "15m %.2f", loads[2]);
+        for (int i = 0; i < 3; ++i) {
+            const char *const spans[] = {"1m", "5m", "15m"};
+            field(3, i ? body : severity(loads[i] / cores, 1, 2), "%s %.2f", spans[i], loads[i]);
+        }
         putchar('\n');
     }
 }
@@ -262,14 +258,14 @@ static void masthead(const char *name, const char *model, const char *chip,
     snprintf(hardware, sizeof hardware, "%s · %s · macOS %s", chip, model, os);
     int title = cells(name), info = cells(hardware);
     int right = cells(clock) + (*uptime ? 3 + cells(uptime) : 0);
-    bool compact = 7 + MIN(title, 8) + right > columns;
+    bool compact = 4 + MIN(title, 8) + right > columns;
     if (compact) right = cells(clock);
-    bool split = 5 + title + 3 + info + 3 + right > columns;
-    printf("  %s◇  %s%s", accent, strong, ink);
-    int width = MAX(1, columns - 7 - right);
+    bool split = 2 + title + 3 + info + 3 + right > columns;
+    printf("\n  %s%s", ink, strong);
+    int width = MAX(1, columns - 4 - right);
     padded(name, MIN(title, width));
     fputs(reset, stdout);
-    int space = columns - 5 - MIN(title, width) - right;
+    int space = columns - 2 - MIN(title, width) - right;
     if (!split && !compact) {
         printf("   %s%s%s", dim, hardware, reset);
         space -= 3 + info;
@@ -289,15 +285,6 @@ static void masthead(const char *name, const char *model, const char *chip,
         padded(hardware, MIN(info, columns - 2));
         printf("%s\n", reset);
     }
-}
-
-static bool read_sysctl(const char *key, void *value, size_t size) {
-    return sysctlbyname(key, value, &size, NULL, 0) == 0;
-}
-
-static int read_int(const char *key) {
-    int value = 0;
-    return read_sysctl(key, &value, sizeof value) ? value : -1;
 }
 
 static void host(void) {
@@ -344,7 +331,7 @@ static void cpu(double total) {
             row("load");
             printf("%.2f %.2f %.2f  (1/5/15 min, %d cores)\n", loads[0], loads[1], loads[2], cores);
         }
-        if (percent > 120) warning("load %.2f on %d cores", loads[0], cores);
+        if (percent > 100) warning("load %.2f on %d cores", loads[0], cores);
     }
     if (dashboard) {
         snprintf(tasks, sizeof tasks, "%zu processes", process_count);
@@ -499,7 +486,7 @@ static void power(void) {
 
 static void memory_detail(Memory stats) {
     if (dashboard && (*stats.wired || *stats.swap)) {
-        row(indent < 12 ? "RAM" : "Memory");
+        row("RAM");
         if (*stats.wired) {
             field(0, body, "%sG wired", stats.wired);
             field(2, body, "%sG %s", stats.compressed, columns - indent < 16 ? "comp." : "compressed");
@@ -647,7 +634,9 @@ static void network(void) {
             printable(name);
         }
         if (dashboard) {
-            network_address(3, a->ifa_name, ip, *name ? name : tailnet ? "tailnet" : "VPN");
+            putchar('\n');
+            row("");
+            network_address(0, a->ifa_name, ip, *name ? name : tailnet ? "tailnet" : "VPN");
         }
         else {
             row(a->ifa_name);
@@ -659,10 +648,11 @@ static void network(void) {
 }
 
 typedef struct {
-    int pid;
+    int pid, ppid;
+    size_t count; // Processes in this row after group_processes().
     double cpu;
     uint64_t rss;
-    char label[128];
+    char name[64], label[128];
 } Process;
 static Process *processes;
 
@@ -670,7 +660,7 @@ static Process *processes;
 typedef struct {
     int pid, port;
     bool exposed;
-    char name[32];
+    char name[32], label[128];
 } Port;
 static Port *ports;
 static size_t port_count;
@@ -737,7 +727,8 @@ static void read_ports(int pid, const char *name) {
 static bool interpreter(const char *name) {
     const char *const names[] = {"node", "bun", "deno", "ruby", "java", "bash", "zsh", "fish", "sh"};
     for (size_t i = 0; i < COUNT(names); ++i) if (!strcmp(name, names[i])) return true;
-    return !strncmp(name, "python", 6) && !name[6 + strspn(name + 6, "0123456789.")];
+    // The macOS framework build is named "Python".
+    return !strncasecmp(name, "python", 6) && !name[6 + strspn(name + 6, "0123456789.")];
 }
 
 static void append_arg(char *label, const char *arg) {
@@ -786,19 +777,23 @@ static double read_processes(Reader r) {
     double total = 0;
     uid_t user = getuid();
     while (getline(&line, &cap, r.out) >= 0) {
-        Process p = {0};
+        Process p = {.count = 1};
         unsigned uid;
         unsigned long long kb;
         int offset;
-        if (sscanf(line, "%d %u %lf %llu %n", &p.pid, &uid, &p.cpu, &kb, &offset) != 4) continue;
+        if (sscanf(line, "%d %d %u %lf %llu %n", &p.pid, &p.ppid, &uid, &p.cpu, &kb, &offset) != 5) continue;
         char *name = line + offset;
         name[strcspn(name, "\r\n")] = 0;
+        strlcpy(p.name, name, sizeof p.name);
         strlcpy(p.label, name, sizeof p.label);
         p.rss = kb * 1024;
         total += p.cpu;
         if (uid == user) {
+            size_t first = port_count;
             read_ports(p.pid, name);
             inspect_args(&p, name, args, (size_t)argmax);
+            for (size_t i = first; i < port_count; ++i)
+                strlcpy(ports[i].label, strcmp(p.label, p.name) ? p.label : ports[i].name, sizeof ports[i].label);
         }
         if (process_count == allocated) {
             allocated = allocated ? allocated * 2 : 1024;
@@ -814,19 +809,186 @@ static double read_processes(Reader r) {
     return total;
 }
 
+static void working_directory(int pid, char *dir, size_t size) {
+    struct proc_vnodepathinfo info;
+    *dir = 0;
+    if (proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, sizeof info) == sizeof info)
+        strlcpy(dir, info.pvi_cdir.vip_path, size);
+}
+
+// Name the repository a process runs in, or its directory if there is no repository.
+static void project_name(int pid, const char *label, char *name, size_t size) {
+    char dir[MAXPATHLEN], marker[MAXPATHLEN + 8];
+    const char *home = getenv("HOME");
+    size_t base = home ? strlen(home) : 0;
+    *name = 0;
+    working_directory(pid, dir, sizeof dir);
+    if (!base || strncmp(dir, home, base) || dir[base] != '/' || !strncmp(dir + base, "/Library/", 9)) return;
+    strlcpy(name, strrchr(dir, '/') + 1, size);
+    while (strlen(dir) > base) {
+        struct stat info;
+        char *last = strrchr(dir, '/');
+        snprintf(marker, sizeof marker, "%s/.git", dir);
+        if (!stat(marker, &info)) { strlcpy(name, last + 1, size); break; }
+        *last = 0;
+    }
+    printable(name);
+    if (!strcmp(name, label)) *name = 0;
+}
+
+static bool same_directory(int left, int right) {
+    char a[MAXPATHLEN], b[MAXPATHLEN];
+    working_directory(left, a, sizeof a);
+    working_directory(right, b, sizeof b);
+    return !strcmp(a, b);
+}
+
+// Combine worker pools into one row. Workers join a parent with the same name if they
+// run the same script or, like Python's multiprocessing, do not name one. That row keeps
+// the parent's PID. Identical siblings also combine, under the PID of the busiest one.
+static void group_processes(void) {
+    size_t n = process_count;
+    size_t *owner = malloc(n * sizeof *owner);
+    double *peak = malloc(n * sizeof *peak);
+    if (!owner || !peak) err(1, "process groups");
+    for (size_t i = 0; i < n; ++i) {
+        const Process *p = &processes[i];
+        owner[i] = i;
+        peak[i] = p->cpu;
+        for (size_t j = 0; p->ppid > 1 && j < n; ++j) {
+            const Process *q = &processes[j];
+            if (q->pid != p->ppid) continue;
+            if (j != i && !strcmp(p->name, q->name) &&
+                (!strcmp(p->label, q->label) || !strcmp(p->label, p->name))) owner[i] = j;
+            break;
+        }
+    }
+    // PIDs can be reused while ps runs, so bound the walk to the top of each pool.
+    for (size_t i = 0; i < n; ++i) {
+        size_t top = i, steps = 0;
+        while (owner[top] != top && steps++ < n) top = owner[top];
+        owner[i] = owner[top] == top ? top : i;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const Process *p = &processes[i];
+        if (owner[i] != i || p->ppid < 1) continue;
+        for (size_t j = 0; j < i; ++j) {
+            const Process *q = &processes[j];
+            if (owner[j] != j || q->ppid != p->ppid || strcmp(p->label, q->label) ||
+                !same_directory(p->pid, q->pid)) continue;
+            owner[i] = j;
+            break;
+        }
+    }
+    for (size_t i = 0; i < n; ++i) {
+        size_t top = owner[i];
+        while (owner[top] != top) top = owner[top];
+        if (top == i) continue;
+        Process *p = &processes[i], *head = &processes[top];
+        head->cpu += p->cpu;
+        head->rss += p->rss;
+        ++head->count;
+        if (owner[i] == top && p->ppid == head->ppid && peak[i] > peak[top]) {
+            peak[top] = peak[i];
+            head->pid = p->pid;
+        }
+    }
+    for (size_t i = 0; i < n; ++i) if (owner[i] == i) processes[group_count++] = processes[i];
+    free(owner);
+    free(peak);
+}
+
 static int by_port(const void *left, const void *right) {
     const Port *a = left, *b = right;
     return a->port != b->port ? a->port - b->port : a->pid - b->pid;
 }
 
-// One entry per process, ordered by its lowest port. Highlighted ports accept
-// connections from the network; the others are bound to localhost.
+static bool ends_with(const char *s, const char *suffix) {
+    size_t len = strlen(s), end = strlen(suffix);
+    return len >= end && !strcmp(s + len - end, suffix);
+}
+
+static void shorten_label(char *name, size_t size, int width) {
+    printable(name);
+    if (!strncmp(name, "com.apple.", 10) && cells(name) > width)
+        memmove(name, strrchr(name, '.') + 1, strlen(strrchr(name, '.')));
+    if (cells(name) <= width) return;
+    // The script's own name says more than its directory or its interpreter.
+    char *slash = strchr(name, '/');
+    if (slash) {
+        char *word = slash;
+        while (word > name && word[-1] != ' ') --word;
+        memmove(word, slash + 1, strlen(slash));
+        if (cells(name) > width) memmove(name, word, strlen(word) + 1);
+        return;
+    }
+    // Keep the distinguishing part of long browser and Electron helper names.
+    if (!strncmp(name, "Google Chrome", 13)) memmove(name, name + 7, strlen(name + 7) + 1);
+    if (!strcmp(name, "Chrome for Testing")) strlcpy(name, "Chrome Testing", size);
+    const char *helper = strstr(name, " Helper (");
+    const char *role = strrchr(name, ' ');
+    if (helper && role && ends_with(name, ")")) {
+        ++role;
+        if (*role == '(') ++role;
+        char short_name[160];
+        int app_length = !strncmp(name, "Chrome ", 7) ? 6 : (int)(helper - name);
+        snprintf(short_name, sizeof short_name, "%.*s %.*s", app_length, name,
+                 (int)strlen(role) - 1, role);
+        strlcpy(name, short_name, size);
+    }
+}
+
+// The process and port tables share a width, so their projects and PIDs line up.
+static int table_width(void) { return MIN(columns - 2, 92); }
+static int project_width(void) { return table_width() >= 64 ? 18 : 0; }
+
+static void table_heading(const char *title, int width) {
+    int project = project_width();
+    printf("%s%s", ink, strong);
+    padded(title, width - project);
+    printf("%s%s", reset, dim);
+    if (project) padded("PROJECT", project);
+}
+
+// Clip the name before its note, such as a worker count.
+static void table_name(int pid, const char *label, const char *note, const char *style, int width) {
+    char name[128], project[64];
+    int column_width = project_width(), space = width - column_width - 2 - cells(note);
+    strlcpy(name, label, sizeof name);
+    shorten_label(name, sizeof name, space);
+    int used = MAX(0, MIN(cells(name), space));
+    fputs(body, stdout);
+    padded(name, used);
+    printf("%s%s%*s", style, note, space - used + 2, "");
+    if (!column_width) return;
+    project_name(pid, "", project, sizeof project);
+    fputs(dim, stdout);
+    padded(project, column_width - 2);
+    printf("  ");
+}
+
+// Ports marked LAN accept connections from the network. The others are bound to localhost.
+static void port_table(void) {
+    int width = table_width() - 15;
+    if (width < 10) width = 10;
+    printf("\n  ");
+    table_heading("Ports", width);
+    printf("%7s%8s%s\n", "PORT", "PID", reset);
+    if (!port_count) printf("  %snone%s\n", dim, reset);
+    for (size_t i = 0; i < port_count; ++i) {
+        const Port *p = &ports[i];
+        printf("  ");
+        table_name(p->pid, p->label, p->exposed ? " LAN" : "", caution, width);
+        printf("%s%7d%s%8d%s\n", body, p->port, dim, p->pid, reset);
+    }
+}
+
 static void open_ports(void) {
     heading("Ports");
     qsort(ports, port_count, sizeof *ports, by_port);
-    if (dashboard) row("Ports");
+    if (dashboard) { port_table(); return; }
     if (!port_count) {
-        if (!dashboard) row("");
+        row("");
         printf("%snone%s\n", dim, reset);
         return;
     }
@@ -835,31 +997,14 @@ static void open_ports(void) {
     for (size_t i = 0; i < port_count; ++i) {
         if (done[i]) continue;
         const Port *first = &ports[i];
-        if (!dashboard) {
-            row(first->name);
-            for (size_t j = i; j < port_count; ++j) {
-                if (ports[j].pid != first->pid) continue;
-                done[j] = true;
-                printf("%s:%d ", ports[j].exposed ? "*" : "localhost", ports[j].port);
-            }
-            printf("(%d)\n", first->pid);
-            continue;
-        }
-        // Keep the process name on the same line as its first port.
-        char number[8];
-        snprintf(number, sizeof number, "%d", first->port);
-        room(column == indent ? 0 : 3, cells(first->name) + 1 + cells(number));
-        if (column > columns) padded(first->name, MAX(1, columns - indent - 1 - cells(number)));
-        else printf("%s%s", dim, first->name);
-        printf(" %s%s%s", first->exposed ? accent : body, number, reset);
-        done[i] = true;
-        for (size_t j = i + 1; j < port_count; ++j) {
+        row(first->name);
+        for (size_t j = i; j < port_count; ++j) {
             if (ports[j].pid != first->pid) continue;
             done[j] = true;
-            field(1, ports[j].exposed ? accent : body, "%d", ports[j].port);
+            printf("%s:%d ", ports[j].exposed ? "*" : "localhost", ports[j].port);
         }
+        printf("(%d)\n", first->pid);
     }
-    if (dashboard) putchar('\n');
     free(done);
 }
 
@@ -875,99 +1020,54 @@ static int by_rss(const void *left, const void *right) {
     return a->rss == b->rss ? by_cpu(a, b) : a->rss < b->rss ? 1 : -1;
 }
 
-static void process_heading(bool memory, int width) {
-    bool compact = width < 28;
-    printf("%s%-*s%s  %5s", ink, width - (compact ? 14 : 21), compact ? "Name" : "Process", dim, "PID");
-    if (!compact) printf(" %6s", memory ? "CPU" : "MB");
-    printf(" %s%4s ↓%s", accent, memory ? "MB" : "CPU", reset);
-}
-
-static bool ends_with(const char *s, const char *suffix) {
-    size_t len = strlen(s), end = strlen(suffix);
-    return len >= end && !strcmp(s + len - end, suffix);
-}
-
-static void process_label(char *name, int width) {
-    printable(name);
-    if (!strncmp(name, "com.apple.", 10) && cells(name) > width)
-        name = strrchr(name, '.') + 1;
-    if (cells(name) > width) {
-        // Keep the distinguishing part of long browser and Electron helper names.
-        if (!strncmp(name, "Google Chrome", 13)) name += 7;
-        if (!strcmp(name, "Chrome for Testing")) name = "Chrome Testing";
-        const char *helper = strstr(name, " Helper (");
-        const char *role = strrchr(name, ' ');
-        if (helper && role && ends_with(name, ")")) {
-            ++role;
-            if (*role == '(') ++role;
-            char short_name[160];
-            int app_length = !strncmp(name, "Chrome ", 7) ? 6 : (int)(helper - name);
-            snprintf(short_name, sizeof short_name, "%.*s %.*s", app_length, name,
-                     (int)strlen(role) - 1, role);
-            padded(short_name, width);
-            return;
-        }
+static void process_table(bool memory, size_t n) {
+    int total = table_width();
+    bool compact = total < 44; // Keep only the PID and the column being ranked.
+    int width = total - (compact ? 16 : 24);
+    printf("\n  ");
+    table_heading(memory ? compact ? "Memory" : "Top memory" : compact ? "CPU" : "Top CPU", width);
+    printf("%7s", "PID");
+    // printf pads by bytes, so align these by hand.
+    if (!compact || !memory) fputs(memory ? "      CPU" : "    CPU ↓", stdout);
+    if (!compact || memory) fputs(compact ? "    MEM ↓" : memory ? "   MEM ↓" : "     MEM", stdout);
+    printf("%s\n", reset);
+    uint64_t installed = 0;
+    if (!read_sysctl("hw.memsize", &installed, sizeof installed) || !installed) installed = UINT64_MAX;
+    for (size_t i = 0; i < n; ++i) {
+        const Process *p = &processes[i];
+        char count[24] = "", size[24];
+        if (p->count > 1) snprintf(count, sizeof count, " ×%zu", p->count);
+        if (p->rss >= GIB) snprintf(size, sizeof size, "%.1f GB", p->rss / GIB);
+        else snprintf(size, sizeof size, "%llu MB", p->rss / MIB);
+        printf("  ");
+        table_name(p->pid, p->label, count, dim, width);
+        printf("%s%7d", dim, p->pid);
+        if (!compact || !memory) printf("%s%8.1f%%", memory ? dim : severity(p->cpu, 100, INFINITY), p->cpu);
+        if (!compact || memory) printf("%s%*s", !memory ? dim : severity((double)p->rss / installed, 0.15, INFINITY), compact ? 9 : 8, size);
+        printf("%s\n", reset);
     }
-    padded(name, width);
-}
-
-static void process_row(Process *p, bool memory, int width) {
-    char cpu[24], mb[24], pid[24];
-    snprintf(cpu, sizeof cpu, "%5.1f%%", p->cpu);
-    snprintf(mb, sizeof mb, "%6llu", p->rss / MIB);
-    snprintf(pid, sizeof pid, "%5d", p->pid);
-    const char *primary = memory ? mb : cpu, *secondary = memory ? cpu : mb;
-    int space = width - (int)(strlen(primary) + strlen(pid)) - 3;
-    if (width >= 28) space -= (int)strlen(secondary) + 1;
-    fputs(body, stdout);
-    process_label(p->label, space);
-    printf("  %s%s", dim, pid);
-    if (width >= 28) printf(" %s", secondary);
-    printf(" %s%s%s", ink, primary, reset);
 }
 
 static void rankings(size_t limit) {
-    size_t n = MIN(limit, process_count);
+    size_t n = MIN(limit, group_count);
     if (dashboard && !n) return;
-    bool paired = dashboard && columns >= 74;
-    int width = paired ? (columns - 6) / 2 : columns - 2;
-    Process *cpu_top = NULL;
-    if (paired) {
-        cpu_top = malloc(n * sizeof *cpu_top);
-        if (!cpu_top) err(1, "top CPU");
-    }
     for (int memory = 0; memory <= 1; ++memory) {
-        qsort(processes, process_count, sizeof *processes, memory ? by_rss : by_cpu);
-        if (paired && !memory) {
-            memcpy(cpu_top, processes, n * sizeof *cpu_top);
+        qsort(processes, group_count, sizeof *processes, memory ? by_rss : by_cpu);
+        if (dashboard) {
+            process_table(memory, n);
             continue;
         }
-        if (dashboard) {
-            printf("\n  ");
-            if (paired) {
-                process_heading(false, width);
-                printf("    ");
-            }
-            process_heading(memory, width);
-            putchar('\n');
-        } else if (!memory) printf("\nTop CPU (%zu processes)\n", process_count);
-        else heading("Top memory");
+        if (memory) heading("Top memory");
+        else printf("\nTop CPU (%zu processes)\n", process_count);
         for (size_t i = 0; i < n; ++i) {
             Process *p = &processes[i];
-            if (!dashboard) {
-                printf("  %5.1f%%  %6llu MB  %s (%d)\n", p->cpu, p->rss / MIB, printable(p->label), p->pid);
-                continue;
-            }
-            printf("  ");
-            if (paired) {
-                process_row(&cpu_top[i], false, width);
-                printf("    ");
-            }
-            process_row(p, memory, width);
-            putchar('\n');
+            char project[64];
+            project_name(p->pid, p->label, project, sizeof project);
+            printf("  %5.1f%%  %6llu MB  %s", p->cpu, p->rss / MIB, printable(p->label));
+            if (p->count > 1) printf(" ×%zu", p->count);
+            printf("%s%s (%d)\n", *project ? " · " : "", project, p->pid);
         }
     }
-    free(cpu_top);
 }
 
 static void usage(FILE *out) {
@@ -996,8 +1096,9 @@ int main(int argc, char **argv) {
     if (setenv("LC_ALL", "en_US.UTF-8", 1)) err(1, "LC_ALL");
     setlocale(LC_CTYPE, "");
     // ps can report other users' CPU and RSS, which unprivileged libproc callers cannot.
-    Reader ps = start((char *[]){"/bin/ps", "-Acww", "-o", "pid=,uid=,%cpu=,rss=,comm=", NULL});
+    Reader ps = start((char *[]){"/bin/ps", "-Acww", "-o", "pid=,ppid=,uid=,%cpu=,rss=,comm=", NULL});
     double total = read_processes(ps);
+    group_processes();
 
     host();
     cpu(total);
@@ -1010,8 +1111,14 @@ int main(int argc, char **argv) {
     open_ports();
     rankings(limit);
     if (dashboard) {
-        printf("\n  %s%s  %s%s%s\n", *warnings ? alert : accent, *warnings ? "△" : "✓",
-               body, *warnings ? warnings : "Nothing needs attention", reset);
+        printf("\n  %s%s%s%s\n", *warnings ? caution : ink, strong,
+               *warnings ? "Needs attention" : "Nothing needs attention", reset);
+        char *rest = warnings, *line;
+        while (*warnings && (line = strsep(&rest, "\n"))) {
+            printf("  %s", body);
+            padded(line, MIN(cells(line), columns - 2));
+            printf("%s\n", reset);
+        }
     } else if (*warnings) printf("\n⚠ %s\n", warnings);
     else puts("\n✓ nothing needs attention");
 

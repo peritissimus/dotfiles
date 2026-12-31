@@ -2,9 +2,9 @@
 
 `init.lua` sets up lazy.nvim for plugin loading. `lua/config/` owns the editor settings, keymaps, statusline and LSP behavior. `lua/plugins/` declares optional tools. The [local tsrs plugin](tsrs.nvim/README.md) owns JavaScript and TypeScript.
 
-Use Neovim 0.11.3+, Git, ripgrep, fzf and a Nerd Font. On a new machine, install `tsrs` in the workspace or on `PATH`. Use `:Mason` for external language servers, formatters and debug adapters. `:TSInstall typescript tsx javascript` installs the parsers used for JS and TS. Tool installation is explicit.
+Use Neovim 0.11.3+, Git, ripgrep, fzf and a Nerd Font. On a new machine, install `tsrs` in the workspace or on `PATH`. Use `:Mason` for external language servers and formatters. `:TSInstall typescript tsx javascript` installs the parsers used for JS and TS. Tool installation is explicit.
 
-[Colors](../docs/colorscheme-guide.md) · [Debugger setup and keys](../docs/nvim-dap.md)
+[Colors](../docs/colorscheme-guide.md)
 
 ## Daily shortcuts
 
@@ -34,7 +34,6 @@ Space is the leader. Pause after it for which-key or use `Space s k` to search m
 | `Space c r` / `Space c R` | Rename symbol / file |
 | `Space c f` | Format selection or buffer |
 | `Space u f` / `Space u F` | Toggle automatic formatting globally / for this buffer |
-| `Space d c` / `Space d a` | Run the debugger / run with arguments |
 | `Space n x` / `:Nx` / `:NxActions` | Pick and run an Nx target or configuration from the workspace root |
 | `Space l` / `Space L` | Plugins / changelog |
 

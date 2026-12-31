@@ -154,7 +154,6 @@ for key, direction in pairs({ ["["] = -1, ["]"] = 1 }) do
       vim.cmd(prev and "cprevious" or "cnext")
     end
   end, label .. "Quickfix Item")
-  map(key .. "t", function() require("todo-comments")[prev and "jump_prev" or "jump_next"]() end, label .. "Todo")
   map(key .. "b", prev and "<cmd>bprev<cr>" or "<cmd>bnext<cr>", label .. "Buffer")
   map(key .. "B", prev and "<cmd>BufferLineMovePrev<cr>" or "<cmd>BufferLineMoveNext<cr>", "Move Buffer " .. label)
 end

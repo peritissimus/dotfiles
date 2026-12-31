@@ -59,9 +59,6 @@ map("fb", pick("buffers", nil, { sort_mru = true, sort_lastused = true }), "Buff
 map(",", pick("buffers", nil, { sort_mru = true, ignore_current_buffer = true }), "Switch Buffer")
 map("fc", pick("files", function() return vim.fn.stdpath("config") end), "Find Config File")
 map("fR", pick("oldfiles", vim.fn.getcwd), "Recent (cwd)")
-map("sr", function() require("grug-far").open() end, "Search and Replace", { "n", "x" })
-map("st", "<cmd>TodoFzfLua<cr>", "Todo")
-map("sT", function() require("todo-comments.fzf").todo({ keywords = { "TODO", "FIX", "FIXME" } }) end, "Todo/Fix/Fixme")
 
 for lhs, mode in pairs({
   xx = "diagnostics",
@@ -77,8 +74,6 @@ for lhs, mode in pairs({
     "Trouble " .. mode
   )
 end
-map("xt", "<cmd>TodoTrouble<cr>", "Todo (Trouble)")
-map("xT", "<cmd>TodoTrouble keywords=TODO,FIX,FIXME<cr>", "Todo/Fix/Fixme (Trouble)")
 local function explorer(cwd)
   local opts = { cwd = cwd }
   if vim.o.columns < 110 then

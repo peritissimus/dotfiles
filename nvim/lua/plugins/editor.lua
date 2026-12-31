@@ -60,24 +60,6 @@ end
 
 return {
   {
-    "kristijanhusak/vim-dadbod-ui",
-    dependencies = {
-      { "tpope/vim-dadbod", lazy = true },
-      { "kristijanhusak/vim-dadbod-completion", ft = { "sql", "mysql", "plsql" }, lazy = true },
-    },
-    cmd = {
-      "DBUI",
-      "DBUIToggle",
-      "DBUIAddConnection",
-      "DBUIFindBuffer",
-    },
-    init = function()
-      vim.g.db_ui_use_nerd_fonts = 1
-      -- Dadbod removes both overrides while resolving its icon defaults.
-      vim.g.db_ui_icons = { expanded = vim.empty_dict(), collapsed = vim.empty_dict() }
-    end,
-  },
-  {
     "hat0uma/csvview.nvim",
     ft = { "csv", "tsv" },
     cmd = { "CsvViewEnable", "CsvViewToggle" },
@@ -175,11 +157,4 @@ return {
   },
   { "folke/persistence.nvim", event = "BufReadPre", opts = {} },
   { "folke/trouble.nvim", cmd = "Trouble", opts = {} },
-  { "MagicDuck/grug-far.nvim", cmd = "GrugFar", opts = {} },
-  {
-    "folke/todo-comments.nvim",
-    cmd = { "TodoTrouble", "TodoFzfLua", "TodoQuickFix" },
-    dependencies = { "nvim-lua/plenary.nvim" },
-    opts = { signs = false },
-  },
 }

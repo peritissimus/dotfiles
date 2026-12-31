@@ -123,7 +123,7 @@ return {
         { "<leader>b", group = "buffers" },
         { "<leader>c", group = "code" },
         { "<leader>ca", mode = { "n", "x" }, icon = { icon = "󰌵", color = "yellow" } },
-        { "<leader>d", group = "debug" },
+        { "<leader>d", group = "profiler" },
         { "<leader>dp", group = "profiler" },
         { "<leader>f", group = "files" },
         { "<leader>g", group = "git" },

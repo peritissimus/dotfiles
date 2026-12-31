@@ -188,5 +188,6 @@
   },
   "feedbackSurveyState": {
     "lastShownTime": 1754090373529
-  }
+  },
+  "switchModelsOnFlag": true
 }
